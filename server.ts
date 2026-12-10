@@ -37231,18 +37231,173 @@ function extractTopLevelTableRows(tableHtml: string): string[] {
   return rows;
 }
 
+const TM_COUNTRY_RU_MAP: Record<string, string> = {
+  "russia": "Россия", "russland": "Россия", "россия": "Россия", "рф": "Россия",
+  "spain": "Испания", "spanien": "Испания", "españa": "Испания", "испания": "Испания",
+  "france": "Франция", "frankreich": "Франция", "франция": "Франция",
+  "germany": "Германия", "deutschland": "Германия", "германия": "Германия",
+  "england": "Англия", "англия": "Англия",
+  "italy": "Италия", "italien": "Италия", "italia": "Италия", "италия": "Италия",
+  "portugal": "Португалия", "португалия": "Португалия",
+  "netherlands": "Нидерланды", "niederlande": "Нидерланды", "holland": "Нидерланды", "нидерланды": "Нидерланды", "голландия": "Нидерланды",
+  "brazil": "Бразилия", "brasilien": "Бразилия", "brasil": "Бразилия", "бразилия": "Бразилия",
+  "argentina": "Аргентина", "argentinien": "Аргентина", "аргентина": "Аргентина",
+  "belgium": "Бельгия", "belgien": "Бельгия", "бельгия": "Бельгия",
+  "croatia": "Хорватия", "kroatien": "Хорватия", "хорватия": "Хорватия",
+  "serbia": "Сербия", "serbien": "Сербия", "сербия": "Сербия",
+  "belarus": "Беларусь", "weißrussland": "Беларусь", "беларусь": "Беларусь", "белоруссия": "Беларусь",
+  "kazakhstan": "Казахстан", "kasachstan": "Казахстан", "казахстан": "Казахстан",
+  "armenia": "Армения", "armenien": "Армения", "армения": "Армения",
+  "georgia": "Грузия", "georgien": "Грузия", "грузия": "Грузия",
+  "azerbaijan": "Азербайджан", "aserbaidschan": "Азербайджан", "азербайджан": "Азербайджан",
+  "uzbekistan": "Узбекистан", "usbekistan": "Узбекистан", "узбекистан": "Узбекистан",
+  "kyrgyzstan": "Киргизия", "kirgisistan": "Киргизия", "киргизия": "Киргизия", "кыргызстан": "Киргизия",
+  "tajikistan": "Таджикистан", "tadschikistan": "Таджикистан", "таджикистан": "Таджикистан",
+  "moldova": "Молдова", "moldawien": "Молдова", "молдова": "Молдова",
+  "ukraine": "Украина", "украина": "Украина",
+  "colombia": "Колумбия", "kolumbien": "Колумбия", "колумбия": "Колумбия",
+  "uruguay": "Уругвай", "уругвай": "Уругвай",
+  "chile": "Чили", "чили": "Чили",
+  "ecuador": "Эквадор", "эквадор": "Эквадор",
+  "paraguay": "Парагвай", "парагвай": "Парагвай",
+  "venezuela": "Венесуэла", "венесуэла": "Венесуэла",
+  "mexico": "Мексика", "mexiko": "Мексика", "мексика": "Мексика",
+  "united states": "США", "usa": "США", "vereinigte staaten": "США", "сша": "США",
+  "canada": "Канада", "kanada": "Канада", "канада": "Канада",
+  "morocco": "Марокко", "marokko": "Марокко", "марокко": "Марокко",
+  "senegal": "Сенегал", "сенегал": "Сенегал",
+  "nigeria": "Нигерия", "нигерия": "Нигерия",
+  "cameroon": "Камерун", "kamerun": "Камерун", "камерун": "Камерун",
+  "ghana": "Гана", "гана": "Гана",
+  "cote d ivoire": "Кот-д’Ивуар", "ivory coast": "Кот-д’Ивуар", "elfenbeinküste": "Кот-д’Ивуар", "кот д ивуар": "Кот-д’Ивуар",
+  "mali": "Мали", "мали": "Мали",
+  "algeria": "Алжир", "algerien": "Алжир", "алжир": "Алжир",
+  "tunisia": "Тунис", "tunesien": "Тунис", "тунис": "Тунис",
+  "egypt": "Египет", "ägypten": "Египет", "египет": "Египет",
+  "turkey": "Турция", "türkei": "Турция", "турция": "Турция",
+  "greece": "Греция", "griechenland": "Греция", "греция": "Греция",
+  "switzerland": "Швейцария", "schweiz": "Швейцария", "швейцария": "Швейцария",
+  "austria": "Австрия", "österreich": "Австрия", "австрия": "Австрия",
+  "denmark": "Дания", "dänemark": "Дания", "дания": "Дания",
+  "sweden": "Швеция", "schweden": "Швеция", "швеция": "Швеция",
+  "norway": "Норвегия", "norwegen": "Норвегия", "норвегия": "Норвегия",
+  "finland": "Финляндия", "finnland": "Финляндия", "финляндия": "Финляндия",
+  "poland": "Польша", "polen": "Польша", "польша": "Польша",
+  "czech republic": "Чехия", "tschechien": "Чехия", "чехия": "Чехия",
+  "slovakia": "Словакия", "slowakei": "Словакия", "словакия": "Словакия",
+  "slovenia": "Словения", "slowenien": "Словения", "словения": "Словения",
+  "hungary": "Венгрия", "ungarn": "Венгрия", "венгрия": "Венгрия",
+  "romania": "Румыния", "rumänien": "Румыния", "румыния": "Румыния",
+  "bulgaria": "Болгария", "bulgarien": "Болгария", "болгария": "Болгария",
+  "bosnia herzegovina": "Босния и Герцеговина", "bosnien herzegowina": "Босния и Герцеговина", "босния и герцеговина": "Босния и Герцеговина",
+  "montenegro": "Черногория", "черногория": "Черногория",
+  "scotland": "Шотландия", "schottland": "Шотландия", "шотландия": "Шотландия",
+  "wales": "Уэльс", "уэльс": "Уэльс",
+  "ireland": "Ирландия", "irland": "Ирландия", "ирландия": "Ирландия",
+  "japan": "Япония", "япония": "Япония",
+  "south korea": "Южная Корея", "südkorea": "Южная Корея", "korea republic": "Южная Корея", "южная корея": "Южная Корея",
+  "north korea": "КНДР", "nordkorea": "КНДР", "кндр": "КНДР", "северная корея": "КНДР",
+  "china": "Китай", "китай": "Китай",
+  "iran": "Иран", "иран": "Иран",
+  "iraq": "Ирак", "irak": "Ирак", "ирак": "Ирак",
+  "australia": "Австралия", "australien": "Австралия", "австралия": "Австралия",
+  "india": "Индия", "indien": "Индия", "индия": "Индия",
+  "syria": "Сирия", "syrien": "Сирия", "сирия": "Сирия",
+  "bahrain": "Бахрейн", "бахрейн": "Бахрейн",
+  "bangladesh": "Бангладеш", "бангладеш": "Бангладеш",
+  "brunei": "Бруней", "бруней": "Бруней",
+  "cambodia": "Камбоджа", "камбоджа": "Камбоджа",
+  "saudi arabia": "Саудовская Аравия", "саудовская аравия": "Саудовская Аравия",
+  "qatar": "Катар", "катар": "Катар",
+  "united arab emirates": "ОАЭ", "оаэ": "ОАЭ",
+  "israel": "Израиль", "израиль": "Израиль",
+  "iceland": "Исландия", "исландия": "Исландия",
+  "latvia": "Латвия", "латвия": "Латвия",
+  "lithuania": "Литва", "литва": "Литва",
+  "estonia": "Эстония", "эстония": "Эстония",
+  "albania": "Албания", "албания": "Албания",
+  "north macedonia": "Северная Македония", "северная македония": "Северная Македония",
+  "peru": "Перу", "перу": "Перу",
+  "bolivia": "Боливия", "боливия": "Боливия",
+  "costa rica": "Коста-Рика", "коста рика": "Коста-Рика",
+  "south africa": "ЮАР", "юар": "ЮАР",
+  "dr congo": "ДР Конго", "др конго": "ДР Конго",
+  "cape verde": "Кабо-Верде", "кабо верде": "Кабо-Верде",
+  "angola": "Ангола", "ангола": "Ангола",
+  "burkina faso": "Буркина-Фасо", "буркина фасо": "Буркина-Фасо",
+  "guinea": "Гвинея", "гвинея": "Гвинея",
+  "jamaica": "Ямайка", "ямайка": "Ямайка",
+  "new zealand": "Новая Зеландия", "новая зеландия": "Новая Зеландия"
+};
+
+function normalizeTmCountry(raw: string): string {
+  let s = decodeHtmlEntities(String(raw || "")).replace(/\u00A0/g, " ").trim();
+  if (!s) return "";
+  if (/^(?:\?|-|—|–|n\/a|none|unknown|неизв\w*|европа|europe|мир|world)$/i.test(s)) return "";
+  // Take primary citizenship if multiple ("Испания / Бразилия", "Испания, Бразилия")
+  if (/[\/,;|\n]/.test(s)) {
+    const first = s.split(/[\/,;|\n]/)[0].trim();
+    if (first) s = first;
+  }
+  const key = norm(s);
+  if (!key) return "";
+  if (TM_COUNTRY_RU_MAP[key]) return TM_COUNTRY_RU_MAP[key];
+  if (/^(?:европа|europe)$/i.test(s)) return "";
+  return s;
+}
+
+function isKnownCountryName(raw: string): string {
+  const s = String(raw || "").replace(/\u00A0/g, " ").trim();
+  if (!s || s.length < 2 || s.length > 42) return "";
+  const primary = s.split(/[\/,;]/)[0].trim();
+  const key = norm(primary);
+  if (!key) return "";
+  if (TM_COUNTRY_RU_MAP[key]) return TM_COUNTRY_RU_MAP[key];
+  if (FOREIGN_NT_NAME_BANKS[key]) return primary;
+  return "";
+}
+
+function extractCountryFromTmUrl(rawUrl: string): string {
+  const s = String(rawUrl || "").trim();
+  if (!s) return "";
+  const m = s.match(/https?:\/\/[^/]+\/([^/]+)\/(?:kader|startseite)\/verein\/\d+/i);
+  if (!m?.[1]) return "";
+  const slug = decodeURIComponent(m[1]).replace(/[-_]+/g, " ").replace(/\bu\s*21\b/gi, "").trim();
+  return normalizeTmCountry(slug);
+}
+
 function parseTransfermarktHtmlSquad(html: string): {
   clubName: string;
+  clubCountry: string;
   coachName: string;
   players: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }>;
 } {
   const outPlayers: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }> = [];
   if (!html || /cf-browser-verification|Just a moment\.\.\.|Access denied|Attention Required!/i.test(html.slice(0, 4000))) {
-    return { clubName: "", coachName: "", players: [] };
+    return { clubName: "", clubCountry: "", coachName: "", players: [] };
   }
   let clubName = "";
-  const h1Match = html.match(/<h1[^>]*class="[^"]*data-header__headline-wrapper[^"]*"[^>]*>([\s\S]*?)<\/h1>/i);
+  const h1Match = html.match(/<h1[^>]*class=["'][^"']*data-header__headline-wrapper[^"']*["'][^>]*>([\s\S]*?)<\/h1>/i);
   if (h1Match) clubName = stripTagsText(h1Match[1]);
+
+  let clubCountry = "";
+  const headerNatMatch = html.match(/(?:<div[^>]*class=["'][^"']*data-header__box--big[^"']*["'][^>]*>|<span[^>]*itemprop=["']nationality["'][^>]*>)[\s\S]{0,1200}?<img[^>]*class=["'][^"']*flaggenrahmen[^"']*["'][^>]*>/i);
+  if (headerNatMatch) {
+    const tM = headerNatMatch[0].match(/(?:title|alt)=["']([^"']+)["']/i);
+    if (tM?.[1]) clubCountry = normalizeTmCountry(tM[1]);
+  }
+  if (!clubCountry) {
+    const countryLi = html.match(/<li[^>]*class=["'][^"']*data-header__label[^"']*["'][^>]*>[\s\S]*?(?:Страна|Country|Land|Национальная лига)[\s\S]*?<img[^>]*class=["'][^"']*flaggenrahmen[^"']*["'][^>]*>/i);
+    if (countryLi) {
+      const tM = countryLi[0].match(/(?:title|alt)=["']([^"']+)["']/i);
+      if (tM?.[1]) clubCountry = normalizeTmCountry(tM[1]);
+    }
+  }
+  if (!clubCountry && clubName) {
+    const fromName = normalizeTmCountry(clubName.replace(/^сборная\s+/i, "").replace(/\s*u-?21$/i, "").trim());
+    if (fromName && isKnownCountryName(fromName)) clubCountry = fromName;
+  }
+
   let coachName = "";
   const coachMatch = html.match(/(?:Manager|Главный тренер|Trainer)\s*:?\s*<\/span>\s*<span[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i);
   if (coachMatch) coachName = stripTagsText(coachMatch[1]);
@@ -37251,7 +37406,22 @@ function parseTransfermarktHtmlSquad(html: string): {
   if (!itemTables.length && /hauptlink/i.test(html)) {
     itemTables = [html];
   }
-  if (!itemTables.length) return { clubName, coachName, players: [] };
+  if (!itemTables.length) return { clubName, clubCountry, coachName, players: [] };
+
+  const extractFlagsFromTd = (tdHtml: string): string[] => {
+    // Skip current-club cells on national team pages so club's league flag isn't mistaken for player's citizenship
+    if (/\/verein\/\d+|tiny_wappen|club_logo/i.test(tdHtml)) return [];
+    const found: string[] = [];
+    const flagMatches = [
+      ...tdHtml.matchAll(/<img[^>]*(?:class=["'][^"']*flaggenrahmen[^"']*["']|src=["'][^"']*\/images\/flagge\/[^"']*["'])[^>]*>/gi)
+    ];
+    for (const fm of flagMatches) {
+      const titleM = fm[0].match(/(?:title|alt|data-original-title)=["']([^"']+)["']/i);
+      const nat = titleM ? normalizeTmCountry(titleM[1]) : "";
+      if (nat && !found.includes(nat)) found.push(nat);
+    }
+    return found;
+  };
 
   for (const tblHtml of itemTables) {
     const topRows = extractTopLevelTableRows(tblHtml);
@@ -37260,16 +37430,16 @@ function parseTransfermarktHtmlSquad(html: string): {
       // Ignore header rows
       if (/<th\b/i.test(rowHtml) && !/<td\b/i.test(rowHtml)) continue;
 
-      const numMatch = rowHtml.match(/<div[^>]*class="[^"]*rn_nummer[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+      const numMatch = rowHtml.match(/<div[^>]*class=["'][^"']*rn_nummer[^"']*["'][^>]*>([\s\S]*?)<\/div>/i);
       const numVal = numMatch ? parseInt(stripTagsText(numMatch[1]), 10) : NaN;
       const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? numVal : null;
 
       // Extract player name from the first hauptlink cell, stripping mobile duplicates & images
       let rawName = "";
-      const hauptTdMatch = rowHtml.match(/<td[^>]*class="[^"]*hauptlink[^"]*"[^>]*>([\s\S]*?)<\/td>/i);
+      const hauptTdMatch = rowHtml.match(/<td[^>]*class=["'][^"']*hauptlink[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
       if (hauptTdMatch) {
         const cleanedTd = hauptTdMatch[1]
-          .replace(/<span[^>]*class="[^"]*show-for-small[^"]*"[^>]*>[\s\S]*?<\/span>/gi, " ")
+          .replace(/<span[^>]*class=["'][^"']*show-for-small[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, " ")
           .replace(/<img[^>]*>/gi, " ");
         const anchors = [...cleanedTd.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/gi)]
           .map((am) => stripTagsText(am[1]))
@@ -37311,7 +37481,7 @@ function parseTransfermarktHtmlSquad(html: string): {
       const { pos, altPositions } = normalizeTransfermarktPos(posRaw);
 
       let born = "";
-      const zentCells = rowHtml.match(/<td[^>]*class="[^"]*zentriert[^"]*"[^>]*>([\s\S]*?)<\/td>/gi) || [];
+      const zentCells = rowHtml.match(/<td[^>]*class=["'][^"']*zentriert[^"']*["'][^>]*>([\s\S]*?)<\/td>/gi) || [];
       for (const td of zentCells) {
         const txt = stripTagsText(td);
         if (/\d{1,2}\.\d{1,2}\.\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}/i.test(txt)) {
@@ -37330,16 +37500,16 @@ function parseTransfermarktHtmlSquad(html: string): {
         }
       }
 
-      const nations: string[] = [];
+      let nations: string[] = [];
       for (const td of zentCells) {
-        const flagMatches = [...td.matchAll(/<img[^>]*class="[^"]*flaggenrahmen[^"]*"[^>]*>/gi)];
-        if (flagMatches.length) {
-          for (const fm of flagMatches) {
-            const titleM = fm[0].match(/(?:title|alt)="([^"]+)"/i);
-            const nat = titleM ? decodeHtmlEntities(titleM[1]) : "";
-            if (nat && !nations.includes(nat)) nations.push(nat);
-          }
-          break;
+        nations = extractFlagsFromTd(td);
+        if (nations.length) break;
+      }
+      if (!nations.length) {
+        const allTds = rowHtml.match(/<td\b[^>]*>([\s\S]*?)<\/td>/gi) || [];
+        for (const td of allTds) {
+          nations = extractFlagsFromTd(td);
+          if (nations.length) break;
         }
       }
       outPlayers.push({
@@ -37352,7 +37522,7 @@ function parseTransfermarktHtmlSquad(html: string): {
       });
     }
   }
-  return { clubName, coachName, players: dedupTmPlayers(outPlayers) };
+  return { clubName, clubCountry, coachName, players: dedupTmPlayers(outPlayers) };
 }
 
 function toTransfermarktKaderUrl(rawUrl: URL): string {
@@ -37390,12 +37560,13 @@ function isTmNoiseLine(raw: string): boolean {
 
 function parseTransfermarktPastedText(raw: string): {
   clubName: string;
+  clubCountry: string;
   coachName: string;
   players: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }>;
 } {
   const text = String(raw || "").trim();
-  if (!text) return { clubName: "", coachName: "", players: [] };
-  if (/<table[^>]*\bitems\b|hauptlink|rn_nummer/i.test(text)) {
+  if (!text) return { clubName: "", clubCountry: "", coachName: "", players: [] };
+  if (/<table[^>]*\bitems\b|hauptlink|rn_nummer|flaggenrahmen|<tr\b[\s\S]*?<td\b/i.test(text)) {
     const htmlParsed = parseTransfermarktHtmlSquad(text);
     if (htmlParsed.players.length) return htmlParsed;
   }
@@ -37403,7 +37574,16 @@ function parseTransfermarktPastedText(raw: string): {
   const outPlayers: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }> = [];
   const rawLines = text.split(/\r?\n/).map((l) => l.replace(/\u00A0/g, " ").trim()).filter(Boolean);
 
-  // 1) Однострочные табличные / TSV / CSV строки ("35\tИгорь Акинфеев\tВратарь\t08.04.1986...")
+  let clubCountry = "";
+  for (const hl of rawLines.slice(0, 12)) {
+    const natCand = isKnownCountryName(hl.replace(/^сборная\s+/i, "").replace(/\s*u-?21$/i, "").trim());
+    if (natCand && !isTmPositionText(hl)) {
+      clubCountry = natCand;
+      break;
+    }
+  }
+
+  // 1) Однострочные табличные / TSV / CSV строки ("35\tИгорь Акинфеев\tВратарь\t08.04.1986\tРоссия...")
   for (const line of rawLines) {
     const cols = line.includes("\t")
       ? line.split("\t").map((x) => x.trim()).filter(Boolean)
@@ -37420,11 +37600,20 @@ function parseTransfermarktPastedText(raw: string): {
         if (cleanName.length >= 3 && !/^\d+$/.test(cleanName) && !isTmNoiseLine(cleanName)) {
           const { pos, altPositions } = normalizeTransfermarktPos(cols[posColIdx]);
           let born = "";
-          for (const c of cols.slice(posColIdx + 1)) {
-            const b = normalizeBirthDateStr(c);
-            if (b) { born = b; break; }
+          let nation = "";
+          for (let ci = 0; ci < cols.length; ci++) {
+            if (ci === posColIdx) continue;
+            const colVal = cols[ci];
+            if (!born && ci > posColIdx) {
+              const b = normalizeBirthDateStr(colVal);
+              if (b) { born = b; continue; }
+            }
+            if (!nation && colVal !== nameCand) {
+              const cNat = isKnownCountryName(colVal);
+              if (cNat) nation = cNat;
+            }
           }
-          outPlayers.push({ number: numRaw, name: cleanName, pos, altPositions, born, nation: "" });
+          outPlayers.push({ number: numRaw, name: cleanName, pos, altPositions, born, nation });
         }
       }
     }
@@ -37461,11 +37650,11 @@ function parseTransfermarktPastedText(raw: string): {
           if (nv >= 1 && nv <= 99 && number === null) number = nv;
           continue;
         }
-        if (isTmNoiseLine(prev)) continue;
+        if (isTmNoiseLine(prev) || isKnownCountryName(prev)) continue;
         const inlineNum = prev.match(/^#?(\d{1,2})[.)\s]+/);
         if (inlineNum && number === null) number = parseInt(inlineNum[1], 10);
         const cleaned = cleanTmPlayerName(prev);
-        if (cleaned.length >= 3 && cleaned.length <= 64 && !isTmNoiseLine(cleaned)) {
+        if (cleaned.length >= 3 && cleaned.length <= 64 && !isTmNoiseLine(cleaned) && !isKnownCountryName(cleaned)) {
           candidateNames.push(cleaned);
         }
       }
@@ -37476,17 +37665,24 @@ function parseTransfermarktPastedText(raw: string): {
       }
       if (!name) continue;
       let born = "";
-      for (let fwd = 1; fwd <= 5 && i + fwd < expandedTokens.length; fwd++) {
+      let nation = "";
+      for (let fwd = 1; fwd <= 6 && i + fwd < expandedTokens.length; fwd++) {
         const nextTok = expandedTokens[i + fwd];
         if (isTmPositionText(nextTok)) break;
-        const b = normalizeBirthDateStr(nextTok);
-        if (b) { born = b; break; }
+        if (!born) {
+          const b = normalizeBirthDateStr(nextTok);
+          if (b) { born = b; continue; }
+        }
+        if (!nation) {
+          const cNat = isKnownCountryName(nextTok);
+          if (cNat) { nation = cNat; continue; }
+        }
       }
-      outPlayers.push({ number, name, pos, altPositions, born, nation: "" });
+      outPlayers.push({ number, name, pos, altPositions, born, nation });
     }
   }
 
-  return { clubName: "", coachName: "", players: dedupTmPlayers(outPlayers) };
+  return { clubName: "", clubCountry, coachName: "", players: dedupTmPlayers(outPlayers) };
 }
 
 app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
@@ -37517,10 +37713,16 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
 
     let source: "transfermarkt_html" | "google_search" = "google_search";
     let sourceNote = "";
-    const derivedCountry = isNationalTarget ? clubName.replace(/^сборная\s+/i, "").replace(/\s*u-?21$/i, "").trim() : "";
+    const teamCountryClean = normalizeTmCountry(tObj?.country || "");
+    const derivedFromName = isNationalTarget
+      ? normalizeTmCountry(clubName.replace(/^сборная\s+/i, "").replace(/\s*u-?21$/i, "").trim())
+      : "";
+    const derivedFromUrl = extractCountryFromTmUrl(rawUrl);
+    const derivedFromHint = isKnownCountryName(hint.split(/[,;]/)[0]?.trim() || "");
+    const derivedCountry = teamCountryClean || derivedFromName || derivedFromUrl || derivedFromHint || "";
     let clubInfo: any = {
       name: clubName || tObj?.name || "",
-      country: tObj?.country || derivedCountry || "",
+      country: derivedCountry,
       city: tObj?.city || "",
       stadium: tObj?.stadium || "",
       coachName: "",
@@ -37528,13 +37730,14 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     };
     let parsedPlayers: any[] = [];
 
-    // 0) Ручной ввод HTML или скопированной таблицы с Transfermarkt (без запросов к внешним серверам и к ИИ)
+    // 0) Ручной ввод HTML или скопированной таблицы с Transfermarkt
     if (usedManualInput) {
       const manual = parseTransfermarktPastedText(rawInput);
       if (manual.players.length > 0) {
         source = "transfermarkt_html";
-        sourceNote = "Ручной импорт из вставленного HTML / текста Transfermarkt (без нейросети)";
+        sourceNote = "Ручной импорт из вставленного HTML / текста Transfermarkt";
         if (manual.clubName && !clubInfo.name) clubInfo.name = manual.clubName;
+        if (manual.clubCountry && !clubInfo.country) clubInfo.country = manual.clubCountry;
         if (manual.coachName) clubInfo.coachName = manual.coachName;
         parsedPlayers = manual.players;
       } else {
@@ -37596,6 +37799,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
               source = "transfermarkt_html";
               sourceNote = `Прямой разбор страницы Transfermarkt (${new URL(page.finalUrl).hostname})`;
               if (tm.clubName && !clubInfo.name) clubInfo.name = tm.clubName;
+              if (tm.clubCountry && !clubInfo.country) clubInfo.country = tm.clubCountry;
               if (tm.coachName) clubInfo.coachName = tm.coachName;
               parsedPlayers = tm.players;
             }
@@ -37606,18 +37810,27 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       }
     }
 
-    // Если прямой парсинг дал игроков с латинскими именами/странами — аккуратно переведём/дополним профили (только если не ручной режим без ИИ)
-    if (!usedManualInput && parsedPlayers.length >= 5 && hasLLM()) {
-      const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z]{3,}/.test(String(p.name || "")));
-      if (hasLatinNames) {
+    // Если прямой парсинг/вставка дал латинские имена или не содержит гражданств у части/всех игроков клуба — аккуратно дополним/переведём профили (с мягким отказом без ошибки при квоте)
+    const cleanResolvedClubCountry = normalizeTmCountry(clubInfo.country || "");
+    if (isNationalTarget && cleanResolvedClubCountry) {
+      parsedPlayers = parsedPlayers.map((p) => ({
+        ...p,
+        nation: normalizeTmCountry(String(p?.nation || "")) || cleanResolvedClubCountry
+      }));
+    }
+    if (parsedPlayers.length >= 1 && hasLLM() && (source === "transfermarkt_html" || usedManualInput)) {
+      const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z]{3,}/.test(String(p?.name || "")));
+      const missingNations = parsedPlayers.filter((p) => !normalizeTmCountry(String(p?.nation || ""))).length;
+      const shouldEnrich = (!usedManualInput && (hasLatinNames || missingNations > 0)) || (usedManualInput && missingNations > 0);
+      if (shouldEnrich) {
         try {
-          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков с Transfermarkt, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"players":[{"idx":1,"name":"Имя Фамилия по-русски","nation":"Страна по-русски","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков.`;
-          const listStr = parsedPlayers.map((p, idx) => `${idx + 1}. ${p.name} (${p.pos}, ${p.nation || "?"})`).join("\n");
-          const trRes = await llmJSON(normSys, `Команда: ${clubInfo.name || clubName}\n${listStr}`, {
+          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"players":[{"idx":1,"name":"Имя Фамилия по-русски","nation":"Основное гражданство игрока по-русски (страна, напр. Испания, Россия, Бразилия)","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков. Поле "nation" обязательно заполни для КАЖДОГО игрока.`;
+          const listStr = parsedPlayers.map((p, idx) => `${idx + 1}. ${p.name} (${p.pos}${p.born ? `, ${p.born}` : ""}${p.nation ? `, ${p.nation}` : ""})`).join("\n");
+          const trRes = await llmJSON(normSys, `Команда: ${clubInfo.name || clubName || "Не указана"}${hint ? ` (${hint})` : ""}\n${listStr}`, {
             task: "tm_squad_translate",
             temp: 0.15,
             max: 12000,
-            grounded: !!db.settings.grounding && provList()[0]?.n === "gemini"
+            grounded: !usedManualInput && !!db.settings.grounding && provList()[0]?.n === "gemini"
           });
           if (Array.isArray(trRes?.players) && trRes.players.length) {
             const byIdx = new Map<number, any>();
@@ -37633,17 +37846,18 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
               const tp = byIdx.get(i);
               if (!tp) return p;
               const translatedName = cleanTmPlayerName(String(tp.name || ""));
+              const nextNation = normalizeTmCountry(String(tp.nation || tp.nationality || tp.country || "")) || normalizeTmCountry(String(p.nation || ""));
               return {
                 ...p,
-                name: translatedName.length >= 2 ? translatedName : p.name,
-                nation: String(tp.nation || p.nation || "").trim(),
-                style: String(tp.style || "").trim(),
-                character: String(tp.character || "").trim()
+                name: (!usedManualInput && translatedName.length >= 2) ? translatedName : p.name,
+                nation: nextNation,
+                style: String(tp.style || p.style || "").trim(),
+                character: String(tp.character || p.character || "").trim()
               };
             });
           }
         } catch {
-          // keep parsed HTML data as-is
+          // keep parsed HTML/pasted data as-is without failing manual mode
         }
       }
     }
@@ -37661,6 +37875,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
 1) Включи ВСЕХ игроков из актуальной заявки целиком (не обрезай список до 11-18 человек — нужны все вратари, защитники, полузащитники и нападающие, обычно 23–40 игроков).
 2) Каждого игрока указывай СТРОГО ОДИН РАЗ — без повторов, дублей, сокращений или перевёрнутых имён (формат всегда «Имя Фамилия», без «Фамилия Имя» или повторения фамилии).
 3) Позиции СТРОГО из списка: ${POSES.join(", ")}. Все имена, страны, города и описания — на русском языке.
+4) ОБЯЗАТЕЛЬНО укажи поле "nation" (реальное гражданство игрока по-русски, например «Испания», «Бразилия», «Франция», «Россия») для КАЖДОГО игрока — не оставляй его пустым.
 Формат ответа:
 {
   "found": true,
@@ -37687,7 +37902,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     }
   ]
 }`;
-      const tmUser = `Найди актуальную ПОЛНУЮ заявку с Transfermarkt (все игроки заявки, без пропусков и без дублирования имён) для ${entityLabel}: «${clubName || clubInfo.name}».${hint ? `\nДополнительные данные / турнир / страна: ${hint}.` : ""}${rawUrl ? `\nОриентир ссылки Transfermarkt: ${rawUrl}` : ""}\nУкажи точные игровые номера, даты рождения, гражданство и реальные позиции.`;
+      const tmUser = `Найди актуальную ПОЛНУЮ заявку с Transfermarkt (все игроки заявки, без пропусков и без дублирования имён) для ${entityLabel}: «${clubName || clubInfo.name}».${hint ? `\nДополнительные данные / турнир / страна: ${hint}.` : ""}${rawUrl ? `\nОриентир ссылки Transfermarkt: ${rawUrl}` : ""}\nУкажи точные игровые номера, даты рождения, гражданство (поле nation для каждого игрока!) и реальные позиции.`;
       let aiRes: any = null;
       try {
         aiRes = await llmJSON(tmSys, tmUser, {
@@ -37711,7 +37926,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       if (aiRes.clubInfo && typeof aiRes.clubInfo === "object") {
         clubInfo = {
           name: String(aiRes.clubInfo.name || clubInfo.name || clubName).trim(),
-          country: String(aiRes.clubInfo.country || clubInfo.country || "").trim(),
+          country: normalizeTmCountry(String(aiRes.clubInfo.country || clubInfo.country || "")) || String(clubInfo.country || "").trim(),
           city: String(aiRes.clubInfo.city || clubInfo.city || "").trim(),
           stadium: String(aiRes.clubInfo.stadium || clubInfo.stadium || "").trim(),
           coachName: String(aiRes.clubInfo.coachName || "").trim(),
@@ -37722,6 +37937,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     }
 
     const posOrder = new Map(CANON_POSES.map((p, idx) => [p, idx]));
+    const fallbackCountry = normalizeTmCountry(clubInfo.country || "") || derivedCountry || (!isNationalTarget && reqComp !== "europe" && !clubName ? "Россия" : "");
     const normalizedPreDedup = [];
     for (const raw of parsedPlayers) {
       const name = cleanTmPlayerName(String(raw?.name || ""));
@@ -37731,13 +37947,14 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       const numRaw = Number(raw?.number ?? raw?.num);
       const number = Number.isFinite(numRaw) && numRaw > 0 && numRaw <= 99 ? Math.round(numRaw) : null;
       const born = normalizeBirthDateStr(String(raw?.born || ""));
+      const rawNation = normalizeTmCountry(String(raw?.nation || raw?.nationality || raw?.country || raw?.citizenship || raw?.nat || ""));
       normalizedPreDedup.push({
         number,
         name,
         pos: normP.pos,
         altPositions,
         born,
-        nation: String(raw?.nation || clubInfo.country || (isNationalTarget ? derivedCountry : "Россия")).trim(),
+        nation: rawNation || fallbackCountry || (reqComp !== "europe" && !isNationalTarget ? "Россия" : ""),
         style: String(raw?.style || "").trim(),
         character: String(raw?.character || "").trim(),
         stats2y: String(raw?.stats2y || "").trim(),
@@ -37753,6 +37970,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       });
       return {
         ...pl,
+        nation: pl.nation || normalizeTmCountry(existing?.nation || ""),
         existsInDb: !!existing,
         existingTeam: existing?.teamId ? tn(existing.teamId) : (existing?.abroadClub || null)
       };

@@ -17660,8 +17660,9 @@ async function pgAdmin(app) {
 
         <details id="tm_raw_details" style="margin:8px 0;padding:8px 10px;border:1px dashed var(--line);border-radius:8px;background:#f8fafc">
           <summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--deep)">📋 Обойти лимит ИИ / блокировку: вставить HTML или текст таблицы с Transfermarkt (без нейросети)</summary>
-          <div class="small muted" style="margin:6px 0">Откройте страницу состава клуба или сборной на <b>transfermarkt.world</b> или <b>transfermarkt.ru</b> в своём браузере, выделите таблицу (или нажмите <code>Ctrl+A → Ctrl+C</code> / <code>Ctrl+U</code> для HTML) и вставьте ниже — разберём состав мгновенно без ИИ.</div>
+          <div class="small muted" style="margin:6px 0">Откройте страницу состава клуба или сборной на <b>transfermarkt.world</b> или <b>transfermarkt.ru</b> в своём браузере, выделите таблицу (или нажмите <code>Ctrl+A → Ctrl+C</code> / <code>Ctrl+U</code> для HTML) и вставьте ниже — разберём состав с флагами гражданства.</div>
           <textarea id="tm_raw_input" rows="4" placeholder="Вставьте сюда скопированный текст таблицы или HTML страницы Transfermarkt..." style="font-size:12px"></textarea>
+          <div id="tm_raw_html_note" class="small" style="display:none;color:#065f46;margin-top:4px;font-weight:600"></div>
         </details>
 
         <div class="row" style="gap:8px;margin:10px 0">
@@ -17696,6 +17697,33 @@ async function pgAdmin(app) {
         const clubOptsWrap = m.querySelector('#tm_club_opts_wrap');
         const clubInp = m.querySelector('#tm_club');
         const urlInp = m.querySelector('#tm_url');
+        const rawInpEl = m.querySelector('#tm_raw_input');
+        const rawHtmlNote = m.querySelector('#tm_raw_html_note');
+        let pastedHtmlInput = '';
+        if (rawInpEl) {
+          rawInpEl.addEventListener('paste', ev => {
+            const htmlClip = ev.clipboardData?.getData('text/html') || '';
+            if (htmlClip && (/<table/i.test(htmlClip) || /hauptlink|flaggenrahmen|inline-table|<tr\b/i.test(htmlClip))) {
+              pastedHtmlInput = htmlClip;
+              if (rawHtmlNote) {
+                rawHtmlNote.textContent = '✅ Из буфера обмена захвачена HTML-таблица (номера, даты, флаги гражданства)';
+                rawHtmlNote.style.display = 'block';
+              }
+            } else {
+              pastedHtmlInput = '';
+              if (rawHtmlNote) rawHtmlNote.style.display = 'none';
+            }
+          });
+          rawInpEl.addEventListener('input', ev => {
+            if (ev.inputType !== 'insertFromPaste') {
+              pastedHtmlInput = '';
+              if (rawHtmlNote) rawHtmlNote.style.display = 'none';
+            } else if (!rawInpEl.value.trim()) {
+              pastedHtmlInput = '';
+              if (rawHtmlNote) rawHtmlNote.style.display = 'none';
+            }
+          });
+        }
         const maybeAutoComp = () => {
           if (compManualOverride || !compSel || targetSel.value !== '__new__') return;
           const nm = (clubInp.value || '').trim();
@@ -17754,7 +17782,7 @@ async function pgAdmin(app) {
             <td class="l"><input data-tm-name="${idx}" value="${e(p.name)}" style="min-width:160px;padding:3px 6px;font-size:12.5px"></td>
             <td class="l"><select data-tm-pos="${idx}" style="width:74px;padding:3px 4px;font-size:12px">${CLIENT_POSES.map(pos => `<option value="${pos}" ${p.pos === pos ? 'selected' : ''}>${pos}</option>`).join('')}</select></td>
             <td><input data-tm-born="${idx}" value="${e(p.born || '')}" placeholder="ГГГГ-ММ-ДД" style="width:100px;padding:3px 5px;font-size:12px"></td>
-            <td class="l"><input data-tm-nation="${idx}" value="${e(p.nation || '')}" style="width:110px;padding:3px 6px;font-size:12px"></td>
+            <td class="l"><input data-tm-nation="${idx}" list="nat_list" value="${e(p.nation || '')}" placeholder="Страна" style="width:120px;padding:3px 6px;font-size:12px"></td>
             <td class="l small">${p.existsInDb ? `<span class="tag sm" style="background:#fef3c7;color:#92400e">${e(p.existingTeam || 'в базе')}</span>` : `<span class="tag sm" style="background:#dcfce7;color:#166534">новый</span>`}</td>
           </tr>`).join('')}</tbody></table>`;
 
@@ -17800,13 +17828,14 @@ async function pgAdmin(app) {
           const clubName = clubInp.value.trim();
           const urlVal = m.querySelector('#tm_url').value.trim();
           const hintVal = m.querySelector('#tm_hint').value.trim();
-          const rawInput = (m.querySelector('#tm_raw_input')?.value || '').trim();
+          const rawTextInput = (m.querySelector('#tm_raw_input')?.value || '').trim();
+          const rawInput = (pastedHtmlInput && rawTextInput) ? pastedHtmlInput : rawTextInput;
           if (!clubName && !urlVal && !rawInput) {
             return toast('Введите название клуба/сборной, ссылку или вставьте данные Transfermarkt', true);
           }
           btn.disabled = true;
           btn.textContent = rawInput ? '⚡ Разбираю…' : '⏳ Ищу состав…';
-          status.textContent = rawInput ? 'Разбираю вставленные данные без ИИ…' : 'Обращаюсь к Transfermarkt и проверяю заявку…';
+          status.textContent = rawInput ? 'Разбираю вставленные данные…' : 'Обращаюсь к Transfermarkt и проверяю заявку…';
           try {
             const compVal = m.querySelector('#tm_comp')?.value || prefillTeam?.comp || 'europe';
             const r = await api('/admin/transfermarkt/parse', {

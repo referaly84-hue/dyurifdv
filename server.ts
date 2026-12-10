@@ -37298,20 +37298,21 @@ function extractTopLevelTableRows(tableHtml: string): string[] {
 }
 
 const TM_COUNTRY_RU_MAP: Record<string, string> = {
-  "russia": "Россия", "russland": "Россия", "россия": "Россия", "рф": "Россия",
-  "spain": "Испания", "spanien": "Испания", "españa": "Испания", "испания": "Испания",
-  "france": "Франция", "frankreich": "Франция", "франция": "Франция",
-  "germany": "Германия", "deutschland": "Германия", "германия": "Германия",
-  "england": "Англия", "англия": "Англия",
-  "italy": "Италия", "italien": "Италия", "italia": "Италия", "италия": "Италия",
+  "russia": "Россия", "russland": "Россия", "rusia": "Россия", "russie": "Россия", "россия": "Россия", "рф": "Россия",
+  "spain": "Испания", "spanien": "Испания", "espana": "Испания", "espagne": "Испания", "spagna": "Испания", "испания": "Испания",
+  "france": "Франция", "frankreich": "Франция", "francia": "Франция", "франция": "Франция",
+  "germany": "Германия", "deutschland": "Германия", "alemania": "Германия", "allemagne": "Германия", "germania": "Германия", "германия": "Германия",
+  "england": "Англия", "inglaterra": "Англия", "angleterre": "Англия", "inghilterra": "Англия", "англия": "Англия",
+  "united kingdom": "Великобритания", "great britain": "Великобритания", "великобритания": "Великобритания",
+  "italy": "Италия", "italien": "Италия", "italia": "Италия", "italie": "Италия", "италия": "Италия",
   "portugal": "Португалия", "португалия": "Португалия",
-  "netherlands": "Нидерланды", "niederlande": "Нидерланды", "holland": "Нидерланды", "нидерланды": "Нидерланды", "голландия": "Нидерланды",
-  "brazil": "Бразилия", "brasilien": "Бразилия", "brasil": "Бразилия", "бразилия": "Бразилия",
-  "argentina": "Аргентина", "argentinien": "Аргентина", "аргентина": "Аргентина",
-  "belgium": "Бельгия", "belgien": "Бельгия", "бельгия": "Бельгия",
-  "croatia": "Хорватия", "kroatien": "Хорватия", "хорватия": "Хорватия",
-  "serbia": "Сербия", "serbien": "Сербия", "сербия": "Сербия",
-  "belarus": "Беларусь", "weißrussland": "Беларусь", "беларусь": "Беларусь", "белоруссия": "Беларусь",
+  "netherlands": "Нидерланды", "niederlande": "Нидерланды", "holland": "Нидерланды", "paises bajos": "Нидерланды", "pays bas": "Нидерланды", "нидерланды": "Нидерланды", "голландия": "Нидерланды",
+  "brazil": "Бразилия", "brasilien": "Бразилия", "brasil": "Бразилия", "bresil": "Бразилия", "бразилия": "Бразилия",
+  "argentina": "Аргентина", "argentinien": "Аргентина", "argentine": "Аргентина", "аргентина": "Аргентина",
+  "belgium": "Бельгия", "belgien": "Бельгия", "belgique": "Бельгия", "belgica": "Бельгия", "бельгия": "Бельгия",
+  "croatia": "Хорватия", "kroatien": "Хорватия", "croacia": "Хорватия", "croatie": "Хорватия", "хорватия": "Хорватия",
+  "serbia": "Сербия", "serbien": "Сербия", "serbie": "Сербия", "сербия": "Сербия",
+  "belarus": "Беларусь", "weissrussland": "Беларусь", "bielorrusia": "Беларусь", "беларусь": "Беларусь", "белоруссия": "Беларусь",
   "kazakhstan": "Казахстан", "kasachstan": "Казахстан", "казахстан": "Казахстан",
   "armenia": "Армения", "armenien": "Армения", "армения": "Армения",
   "georgia": "Грузия", "georgien": "Грузия", "грузия": "Грузия",
@@ -37319,82 +37320,216 @@ const TM_COUNTRY_RU_MAP: Record<string, string> = {
   "uzbekistan": "Узбекистан", "usbekistan": "Узбекистан", "узбекистан": "Узбекистан",
   "kyrgyzstan": "Киргизия", "kirgisistan": "Киргизия", "киргизия": "Киргизия", "кыргызстан": "Киргизия",
   "tajikistan": "Таджикистан", "tadschikistan": "Таджикистан", "таджикистан": "Таджикистан",
-  "moldova": "Молдова", "moldawien": "Молдова", "молдова": "Молдова",
-  "ukraine": "Украина", "украина": "Украина",
-  "colombia": "Колумбия", "kolumbien": "Колумбия", "колумбия": "Колумбия",
+  "turkmenistan": "Туркменистан", "туркменистан": "Туркменистан", "туркмения": "Туркменистан",
+  "moldova": "Молдова", "moldawien": "Молдова", "молдова": "Молдова", "молдавия": "Молдова",
+  "ukraine": "Украина", "ucrania": "Украина", "украина": "Украина",
+  "colombia": "Колумбия", "kolumbien": "Колумбия", "colombie": "Колумбия", "колумбия": "Колумбия",
   "uruguay": "Уругвай", "уругвай": "Уругвай",
   "chile": "Чили", "чили": "Чили",
   "ecuador": "Эквадор", "эквадор": "Эквадор",
   "paraguay": "Парагвай", "парагвай": "Парагвай",
   "venezuela": "Венесуэла", "венесуэла": "Венесуэла",
   "mexico": "Мексика", "mexiko": "Мексика", "мексика": "Мексика",
-  "united states": "США", "usa": "США", "vereinigte staaten": "США", "сша": "США",
+  "united states": "США", "usa": "США", "vereinigte staaten": "США", "estados unidos": "США", "etats unis": "США", "сша": "США",
   "canada": "Канада", "kanada": "Канада", "канада": "Канада",
-  "morocco": "Марокко", "marokko": "Марокко", "марокко": "Марокко",
+  "morocco": "Марокко", "marokko": "Марокко", "marruecos": "Марокко", "maroc": "Марокко", "марокко": "Марокко",
   "senegal": "Сенегал", "сенегал": "Сенегал",
   "nigeria": "Нигерия", "нигерия": "Нигерия",
-  "cameroon": "Камерун", "kamerun": "Камерун", "камерун": "Камерун",
+  "cameroon": "Камерун", "kamerun": "Камерун", "cameroun": "Камерун", "камерун": "Камерун",
   "ghana": "Гана", "гана": "Гана",
-  "cote d ivoire": "Кот-д’Ивуар", "ivory coast": "Кот-д’Ивуар", "elfenbeinküste": "Кот-д’Ивуар", "кот д ивуар": "Кот-д’Ивуар",
+  "cote d ivoire": "Кот-д’Ивуар", "ivory coast": "Кот-д’Ивуар", "elfenbeinkuste": "Кот-д’Ивуар", "costa de marfil": "Кот-д’Ивуар", "кот д ивуар": "Кот-д’Ивуар",
   "mali": "Мали", "мали": "Мали",
-  "algeria": "Алжир", "algerien": "Алжир", "алжир": "Алжир",
-  "tunisia": "Тунис", "tunesien": "Тунис", "тунис": "Тунис",
-  "egypt": "Египет", "ägypten": "Египет", "египет": "Египет",
-  "turkey": "Турция", "türkei": "Турция", "турция": "Турция",
-  "greece": "Греция", "griechenland": "Греция", "греция": "Греция",
-  "switzerland": "Швейцария", "schweiz": "Швейцария", "швейцария": "Швейцария",
-  "austria": "Австрия", "österreich": "Австрия", "австрия": "Австрия",
-  "denmark": "Дания", "dänemark": "Дания", "дания": "Дания",
-  "sweden": "Швеция", "schweden": "Швеция", "швеция": "Швеция",
-  "norway": "Норвегия", "norwegen": "Норвегия", "норвегия": "Норвегия",
-  "finland": "Финляндия", "finnland": "Финляндия", "финляндия": "Финляндия",
-  "poland": "Польша", "polen": "Польша", "польша": "Польша",
-  "czech republic": "Чехия", "tschechien": "Чехия", "чехия": "Чехия",
-  "slovakia": "Словакия", "slowakei": "Словакия", "словакия": "Словакия",
-  "slovenia": "Словения", "slowenien": "Словения", "словения": "Словения",
-  "hungary": "Венгрия", "ungarn": "Венгрия", "венгрия": "Венгрия",
-  "romania": "Румыния", "rumänien": "Румыния", "румыния": "Румыния",
-  "bulgaria": "Болгария", "bulgarien": "Болгария", "болгария": "Болгария",
-  "bosnia herzegovina": "Босния и Герцеговина", "bosnien herzegowina": "Босния и Герцеговина", "босния и герцеговина": "Босния и Герцеговина",
+  "algeria": "Алжир", "algerien": "Алжир", "algerie": "Алжир", "алжир": "Алжир",
+  "tunisia": "Тунис", "tunesien": "Тунис", "tunisie": "Тунис", "тунис": "Тунис",
+  "egypt": "Египет", "agypten": "Египет", "egipto": "Египет", "egypte": "Египет", "египет": "Египет",
+  "turkey": "Турция", "turkei": "Турция", "turkiye": "Турция", "turquia": "Турция", "turquie": "Турция", "турция": "Турция",
+  "greece": "Греция", "griechenland": "Греция", "grecia": "Греция", "grece": "Греция", "греция": "Греция",
+  "switzerland": "Швейцария", "schweiz": "Швейцария", "suiza": "Швейцария", "suisse": "Швейцария", "svizzera": "Швейцария", "швейцария": "Швейцария",
+  "austria": "Австрия", "osterreich": "Австрия", "autriche": "Австрия", "австрия": "Австрия",
+  "denmark": "Дания", "danemark": "Дания", "dinamarca": "Дания", "danemarke": "Дания", "дания": "Дания",
+  "sweden": "Швеция", "schweden": "Швеция", "suecia": "Швеция", "suede": "Швеция", "швеция": "Швеция",
+  "norway": "Норвегия", "norwegen": "Норвегия", "noruega": "Норвегия", "norvege": "Норвегия", "норвегия": "Норвегия",
+  "finland": "Финляндия", "finnland": "Финляндия", "finlandia": "Финляндия", "finlande": "Финляндия", "финляндия": "Финляндия",
+  "poland": "Польша", "polen": "Польша", "polonia": "Польша", "pologne": "Польша", "польша": "Польша",
+  "czech republic": "Чехия", "czechia": "Чехия", "tschechien": "Чехия", "chequia": "Чехия", "tchequie": "Чехия", "чехия": "Чехия",
+  "slovakia": "Словакия", "slowakei": "Словакия", "eslovaquia": "Словакия", "slovaquie": "Словакия", "словакия": "Словакия",
+  "slovenia": "Словения", "slowenien": "Словения", "eslovenia": "Словения", "slovenie": "Словения", "словения": "Словения",
+  "hungary": "Венгрия", "ungarn": "Венгрия", "hungria": "Венгрия", "hongrie": "Венгрия", "венгрия": "Венгрия",
+  "romania": "Румыния", "rumanien": "Румыния", "roumanie": "Румыния", "румыния": "Румыния",
+  "bulgaria": "Болгария", "bulgarien": "Болгария", "bulgarie": "Болгария", "болгария": "Болгария",
+  "bosnia herzegovina": "Босния и Герцеговина", "bosnia and herzegovina": "Босния и Герцеговина", "bosnien herzegowina": "Босния и Герцеговина", "босния и герцеговина": "Босния и Герцеговина",
   "montenegro": "Черногория", "черногория": "Черногория",
-  "scotland": "Шотландия", "schottland": "Шотландия", "шотландия": "Шотландия",
-  "wales": "Уэльс", "уэльс": "Уэльс",
-  "ireland": "Ирландия", "irland": "Ирландия", "ирландия": "Ирландия",
-  "japan": "Япония", "япония": "Япония",
-  "south korea": "Южная Корея", "südkorea": "Южная Корея", "korea republic": "Южная Корея", "южная корея": "Южная Корея",
-  "north korea": "КНДР", "nordkorea": "КНДР", "кндр": "КНДР", "северная корея": "КНДР",
-  "china": "Китай", "китай": "Китай",
+  "scotland": "Шотландия", "schottland": "Шотландия", "escocia": "Шотландия", "ecosse": "Шотландия", "шотландия": "Шотландия",
+  "wales": "Уэльс", "gales": "Уэльс", "pays de galles": "Уэльс", "уэльс": "Уэльс",
+  "ireland": "Ирландия", "republic of ireland": "Ирландия", "irland": "Ирландия", "irlanda": "Ирландия", "irlande": "Ирландия", "ирландия": "Ирландия",
+  "northern ireland": "Северная Ирландия", "nordirland": "Северная Ирландия", "северная ирландия": "Северная Ирландия",
+  "japan": "Япония", "japon": "Япония", "giappone": "Япония", "япония": "Япония",
+  "south korea": "Южная Корея", "sudkorea": "Южная Корея", "korea republic": "Южная Корея", "korea south": "Южная Корея", "южная корея": "Южная Корея",
+  "north korea": "КНДР", "nordkorea": "КНДР", "korea north": "КНДР", "korea dpr": "КНДР", "кндр": "КНДР", "северная корея": "КНДР",
+  "china": "Китай", "chine": "Китай", "китай": "Китай",
   "iran": "Иран", "иран": "Иран",
   "iraq": "Ирак", "irak": "Ирак", "ирак": "Ирак",
-  "australia": "Австралия", "australien": "Австралия", "австралия": "Австралия",
-  "india": "Индия", "indien": "Индия", "индия": "Индия",
+  "australia": "Австралия", "australien": "Австралия", "australie": "Австралия", "австралия": "Австралия",
+  "india": "Индия", "indien": "Индия", "inde": "Индия", "индия": "Индия",
   "syria": "Сирия", "syrien": "Сирия", "сирия": "Сирия",
   "bahrain": "Бахрейн", "бахрейн": "Бахрейн",
   "bangladesh": "Бангладеш", "бангладеш": "Бангладеш",
   "brunei": "Бруней", "бруней": "Бруней",
   "cambodia": "Камбоджа", "камбоджа": "Камбоджа",
-  "saudi arabia": "Саудовская Аравия", "саудовская аравия": "Саудовская Аравия",
-  "qatar": "Катар", "катар": "Катар",
-  "united arab emirates": "ОАЭ", "оаэ": "ОАЭ",
+  "saudi arabia": "Саудовская Аравия", "saudi arabien": "Саудовская Аравия", "саудовская аравия": "Саудовская Аравия",
+  "qatar": "Катар", "katar": "Катар", "катар": "Катар",
+  "united arab emirates": "ОАЭ", "uae": "ОАЭ", "оаэ": "ОАЭ",
   "israel": "Израиль", "израиль": "Израиль",
-  "iceland": "Исландия", "исландия": "Исландия",
-  "latvia": "Латвия", "латвия": "Латвия",
-  "lithuania": "Литва", "литва": "Литва",
-  "estonia": "Эстония", "эстония": "Эстония",
-  "albania": "Албания", "албания": "Албания",
-  "north macedonia": "Северная Македония", "северная македония": "Северная Македония",
+  "iceland": "Исландия", "island": "Исландия", "исландия": "Исландия",
+  "latvia": "Латвия", "lettland": "Латвия", "латвия": "Латвия",
+  "lithuania": "Литва", "litauen": "Литва", "литва": "Литва",
+  "estonia": "Эстония", "estland": "Эстония", "эстония": "Эстония",
+  "albania": "Албания", "albanien": "Албания", "албания": "Албания",
+  "north macedonia": "Северная Македония", "nordmazedonien": "Северная Македония", "северная македония": "Северная Македония",
+  "kosovo": "Косово", "косово": "Косово",
+  "luxembourg": "Люксембург", "luxemburg": "Люксембург", "люксембург": "Люксембург",
+  "cyprus": "Кипр", "zypern": "Кипр", "кипр": "Кипр",
+  "malta": "Мальта", "мальта": "Мальта",
+  "andorra": "Андорра", "андорра": "Андорра",
+  "san marino": "Сан-Марино", "сан марино": "Сан-Марино",
+  "liechtenstein": "Лихтенштейн", "лихтенштейн": "Лихтенштейн",
+  "faroe islands": "Фарерские острова", "faroer": "Фарерские острова", "фарерские острова": "Фарерские острова",
+  "gibraltar": "Гибралтар", "гибралтар": "Гибралтар",
   "peru": "Перу", "перу": "Перу",
   "bolivia": "Боливия", "боливия": "Боливия",
   "costa rica": "Коста-Рика", "коста рика": "Коста-Рика",
-  "south africa": "ЮАР", "юар": "ЮАР",
-  "dr congo": "ДР Конго", "др конго": "ДР Конго",
-  "cape verde": "Кабо-Верде", "кабо верде": "Кабо-Верде",
+  "panama": "Панама", "панама": "Панама",
+  "honduras": "Гондурас", "гондурас": "Гондурас",
+  "guatemala": "Гватемала", "гватемала": "Гватемала",
+  "el salvador": "Сальвадор", "сальвадор": "Сальвадор",
+  "nicaragua": "Никарагуа", "никарагуа": "Никарагуа",
+  "cuba": "Куба", "kuba": "Куба", "куба": "Куба",
+  "haiti": "Гаити", "гаити": "Гаити",
+  "dominican republic": "Доминиканская Республика", "доминиканская республика": "Доминиканская Республика",
+  "trinidad and tobago": "Тринидад и Тобаго", "тринидад и тобаго": "Тринидад и Тобаго",
+  "curacao": "Кюрасао", "кюрасао": "Кюрасао",
+  "suriname": "Суринам", "суринам": "Суринам",
+  "south africa": "ЮАР", "sudafrika": "ЮАР", "юар": "ЮАР",
+  "dr congo": "ДР Конго", "congo dr": "ДР Конго", "democratic republic of the congo": "ДР Конго", "др конго": "ДР Конго",
+  "congo": "Конго", "republic of the congo": "Конго", "конго": "Конго",
+  "cape verde": "Кабо-Верде", "cabo verde": "Кабо-Верде", "kap verde": "Кабо-Верде", "кабо верде": "Кабо-Верде",
   "angola": "Ангола", "ангола": "Ангола",
   "burkina faso": "Буркина-Фасо", "буркина фасо": "Буркина-Фасо",
   "guinea": "Гвинея", "гвинея": "Гвинея",
-  "jamaica": "Ямайка", "ямайка": "Ямайка",
-  "new zealand": "Новая Зеландия", "новая зеландия": "Новая Зеландия"
+  "guinea bissau": "Гвинея-Бисау", "гвинея бисау": "Гвинея-Бисау",
+  "equatorial guinea": "Экваториальная Гвинея", "экваториальная гвинея": "Экваториальная Гвинея",
+  "gabon": "Габон", "габон": "Габон",
+  "togo": "Того", "того": "Того",
+  "benin": "Бенин", "бенин": "Бенин",
+  "zambia": "Замбия", "sambia": "Замбия", "замбия": "Замбия",
+  "zimbabwe": "Зимбабве", "simbabwe": "Зимбабве", "зимбабве": "Зимбабве",
+  "kenya": "Кения", "кения": "Кения",
+  "uganda": "Уганда", "уганда": "Уганда",
+  "tanzania": "Танзания", "танзания": "Танзания",
+  "mozambique": "Мозамбик", "мозамбик": "Мозамбик",
+  "madagascar": "Мадагаскар", "мадагаскар": "Мадагаскар",
+  "namibia": "Намибия", "намибия": "Намибия",
+  "libya": "Ливия", "libyen": "Ливия", "ливия": "Ливия",
+  "sudan": "Судан", "судан": "Судан",
+  "gambia": "Гамбия", "гамбия": "Гамбия",
+  "sierra leone": "Сьерра-Леоне", "сьерра леоне": "Сьерра-Леоне",
+  "liberia": "Либерия", "либерия": "Либерия",
+  "mauritania": "Мавритания", "мавритания": "Мавритания",
+  "comoros": "Коморы", "коморы": "Коморы",
+  "central african republic": "ЦАР", "цар": "ЦАР",
+  "jamaica": "Ямайка", "jamaika": "Ямайка", "ямайка": "Ямайка",
+  "new zealand": "Новая Зеландия", "neuseeland": "Новая Зеландия", "новая зеландия": "Новая Зеландия",
+  "jordan": "Иордания", "jordanien": "Иордания", "иордания": "Иордания",
+  "lebanon": "Ливан", "libanon": "Ливан", "ливан": "Ливан",
+  "oman": "Оман", "оман": "Оман",
+  "kuwait": "Кувейт", "кувейт": "Кувейт",
+  "palestine": "Палестина", "палестина": "Палестина",
+  "thailand": "Таиланд", "таиланд": "Таиланд",
+  "vietnam": "Вьетнам", "вьетнам": "Вьетнам",
+  "indonesia": "Индонезия", "индонезия": "Индонезия",
+  "malaysia": "Малайзия", "малайзия": "Малайзия",
+  "philippines": "Филиппины", "филиппины": "Филиппины",
+  "singapore": "Сингапур", "сингапур": "Сингапур",
+  "hong kong": "Гонконг", "гонконг": "Гонконг",
+  "mongolia": "Монголия", "монголия": "Монголия"
 };
+
+function foldDiacriticsForLookup(s: string): string {
+  return String(s || "")
+    .replace(/ß/g, "ss")
+    .replace(/[øØ]/g, "o")
+    .replace(/[łŁ]/g, "l")
+    .replace(/[đĐ]/g, "dj")
+    .replace(/ı/g, "i")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
+function transliterateLatinNameToRu(raw: string): string {
+  const input = String(raw || "").trim();
+  if (!input || !/[a-zA-Z\u00C0-\u024F]/.test(input)) return input;
+  // Preserve Cyrillic words if mixed, transliterate only Latin segments
+  return input.split(/(\s+|-)/).map((part) => {
+    if (!part || /^[\s-]+$/.test(part) || !/[a-zA-Z\u00C0-\u024F]/.test(part)) return part;
+    const isUpperFirst = /^[A-Z\u00C0-\u024F]/.test(part);
+    let w = foldDiacriticsForLookup(part).toLowerCase();
+    w = w
+      .replace(/sch/g, "ш")
+      .replace(/shch/g, "щ")
+      .replace(/zh/g, "ж")
+      .replace(/kh/g, "х")
+      .replace(/ch/g, "ч")
+      .replace(/sh/g, "ш")
+      .replace(/ts/g, "ц")
+      .replace(/th/g, "т")
+      .replace(/ph/g, "ф")
+      .replace(/qu/g, "кв")
+      .replace(/ck/g, "к")
+      .replace(/oo/g, "у")
+      .replace(/ee/g, "и")
+      .replace(/ea/g, "и")
+      .replace(/ai/g, "ай")
+      .replace(/ay/g, "эй")
+      .replace(/ey/g, "ей")
+      .replace(/oy/g, "ой")
+      .replace(/ya|ja/g, "я")
+      .replace(/yu|ju/g, "ю")
+      .replace(/yo|jo/g, "ё")
+      .replace(/ye|je/g, "е")
+      .replace(/j/g, "дж")
+      .replace(/w/g, "в")
+      .replace(/x/g, "кс")
+      .replace(/c(?=[eiy])/g, "с")
+      .replace(/c/g, "к")
+      .replace(/y(?=$|[^aeiou])/g, "и")
+      .replace(/y/g, "й")
+      .replace(/a/g, "а")
+      .replace(/b/g, "б")
+      .replace(/d/g, "д")
+      .replace(/e/g, "е")
+      .replace(/f/g, "ф")
+      .replace(/g/g, "г")
+      .replace(/h/g, "х")
+      .replace(/i/g, "и")
+      .replace(/k/g, "к")
+      .replace(/l/g, "л")
+      .replace(/m/g, "м")
+      .replace(/n/g, "н")
+      .replace(/o/g, "о")
+      .replace(/p/g, "п")
+      .replace(/q/g, "к")
+      .replace(/r/g, "р")
+      .replace(/s/g, "с")
+      .replace(/t/g, "т")
+      .replace(/u/g, "у")
+      .replace(/v/g, "в")
+      .replace(/z/g, "з");
+    if (isUpperFirst && w.length > 0) {
+      w = w.charAt(0).toUpperCase() + w.slice(1);
+    }
+    return w;
+  }).join("");
+}
 
 function normalizeTmCountry(raw: string): string {
   let s = decodeHtmlEntities(String(raw || "")).replace(/\u00A0/g, " ").trim();
@@ -37405,7 +37540,7 @@ function normalizeTmCountry(raw: string): string {
     const first = s.split(/[\/,;|\n]/)[0].trim();
     if (first) s = first;
   }
-  const key = norm(s);
+  const key = norm(foldDiacriticsForLookup(s));
   if (!key) return "";
   if (TM_COUNTRY_RU_MAP[key]) return TM_COUNTRY_RU_MAP[key];
   if (/^(?:европа|europe)$/i.test(s)) return "";
@@ -37416,7 +37551,7 @@ function isKnownCountryName(raw: string): string {
   const s = String(raw || "").replace(/\u00A0/g, " ").trim();
   if (!s || s.length < 2 || s.length > 42) return "";
   const primary = s.split(/[\/,;]/)[0].trim();
-  const key = norm(primary);
+  const key = norm(foldDiacriticsForLookup(primary));
   if (!key) return "";
   if (TM_COUNTRY_RU_MAP[key]) return TM_COUNTRY_RU_MAP[key];
   if (FOREIGN_NT_NAME_BANKS[key]) return primary;
@@ -37946,20 +38081,32 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       }));
     }
     if (parsedPlayers.length >= 1 && hasLLM() && (source === "transfermarkt_html" || usedManualInput)) {
-      const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z]{3,}/.test(String(p?.name || "")));
+      const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(p?.name || "")));
+      const hasLatinNations = parsedPlayers.some((p) => /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(p?.nation || "")));
+      const hasLatinClub = /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(clubInfo.name || "")) || /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(clubInfo.country || ""));
       const missingNations = parsedPlayers.filter((p) => !normalizeTmCountry(String(p?.nation || ""))).length;
       const missingBorn = parsedPlayers.filter((p) => !normalizeBirthDateStr(String(p?.born || ""))).length;
-      const shouldEnrich = (!usedManualInput && (hasLatinNames || missingNations > 0 || missingBorn > 0)) || (usedManualInput && (missingNations > 0 || missingBorn > 0));
+      const shouldEnrich = hasLatinNames || hasLatinNations || hasLatinClub || missingNations > 0 || missingBorn > 0;
       if (shouldEnrich) {
         try {
-          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"players":[{"idx":1,"name":"Имя Фамилия по-русски","born":"YYYY-MM-DD (реальная дата рождения игрока)","nation":"Основное гражданство игрока по-русски (страна, напр. Испания, Россия, Бразилия)","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков. Поля "born" и "nation" обязательно заполни для КАЖДОГО игрока.`;
+          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"clubNameRu":"Название команды по-русски","clubCountryRu":"Страна команды по-русски","players":[{"idx":1,"name":"Имя Фамилия по-русски (только кириллица, без латиницы)","born":"YYYY-MM-DD (реальная дата рождения игрока)","nation":"Основное гражданство игрока по-русски (страна, напр. Испания, Россия, Бразилия)","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков. Поля "name", "born" и "nation" обязательно заполни по-русски для КАЖДОГО игрока.`;
           const listStr = parsedPlayers.map((p, idx) => `${idx + 1}. ${p.name} (${p.pos}${p.born ? `, ${p.born}` : ""}${p.nation ? `, ${p.nation}` : ""})`).join("\n");
-          const trRes = await llmJSON(normSys, `Команда: ${clubInfo.name || clubName || "Не указана"}${hint ? ` (${hint})` : ""}\n${listStr}`, {
+          const trRes = await llmJSON(normSys, `Команда: ${clubInfo.name || clubName || "Не указана"}${clubInfo.country ? `, страна: ${clubInfo.country}` : ""}${hint ? ` (${hint})` : ""}\n${listStr}`, {
             task: "tm_squad_translate",
             temp: 0.15,
             max: 12000,
             grounded: !usedManualInput && !!db.settings.grounding && provList()[0]?.n === "gemini"
           });
+          if (trRes && typeof trRes === "object") {
+            const cNameRu = String(trRes.clubNameRu || "").trim();
+            if (cNameRu && /[а-яА-ЯёЁ]{2,}/.test(cNameRu) && /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(clubInfo.name || ""))) {
+              clubInfo.name = cNameRu;
+            }
+            const cCountryRu = normalizeTmCountry(String(trRes.clubCountryRu || ""));
+            if (cCountryRu && /[а-яА-ЯёЁ]{2,}/.test(cCountryRu)) {
+              clubInfo.country = cCountryRu;
+            }
+          }
           if (Array.isArray(trRes?.players) && trRes.players.length) {
             const byIdx = new Map<number, any>();
             trRes.players.forEach((tp: any, i: number) => {
@@ -37974,13 +38121,20 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
               const tp = byIdx.get(i);
               if (!tp) return p;
               const translatedName = cleanTmPlayerName(String(tp.name || ""));
-              const nextNation = normalizeTmCountry(String(tp.nation || tp.nationality || tp.country || "")) || normalizeTmCountry(String(p.nation || ""));
+              const pHasLatin = /[a-zA-Z\u00C0-\u024F]{2,}/.test(String(p.name || ""));
+              const trHasCyrillic = /[а-яА-ЯёЁ]{2,}/.test(translatedName);
+              const nextName = (translatedName.length >= 2 && (trHasCyrillic || !usedManualInput) && (pHasLatin || !usedManualInput))
+                ? translatedName
+                : p.name;
+              const trNation = normalizeTmCountry(String(tp.nation || tp.nationality || tp.country || ""));
+              const curNation = normalizeTmCountry(String(p.nation || ""));
+              const nextNation = (trNation && /[а-яА-ЯёЁ]{2,}/.test(trNation)) ? trNation : (curNation || trNation);
               const existingBorn = normalizeBirthDateStr(String(p.born || ""));
               const trBornRaw = normalizeBirthDateStr(String(tp.born || tp.birthDate || tp.dob || tp.birthday || tp.dateOfBirth || ""));
               const nextBorn = existingBorn || (isPlausibleBirthDateStr(trBornRaw) ? trBornRaw : "");
               return {
                 ...p,
-                name: (!usedManualInput && translatedName.length >= 2) ? translatedName : p.name,
+                name: nextName,
                 born: nextBorn,
                 nation: nextNation,
                 style: String(tp.style || p.style || "").trim(),
@@ -38070,16 +38224,25 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
 
     const posOrder = new Map(CANON_POSES.map((p, idx) => [p, idx]));
     const fallbackCountry = normalizeTmCountry(clubInfo.country || "") || derivedCountry || (!isNationalTarget && reqComp !== "europe" && !clubName ? "Россия" : "");
+    if (clubInfo.country) {
+      clubInfo.country = normalizeTmCountry(clubInfo.country) || clubInfo.country;
+    }
     const normalizedPreDedup = [];
     for (const raw of parsedPlayers) {
-      const name = cleanTmPlayerName(String(raw?.name || ""));
+      let name = cleanTmPlayerName(String(raw?.name || ""));
       if (!name || name.length < 2) continue;
+      if (/[a-zA-Z\u00C0-\u024F]{2,}/.test(name)) {
+        name = cleanTmPlayerName(transliterateLatinNameToRu(name));
+      }
       const normP = normalizeTransfermarktPos(String(raw?.pos || ""));
       const altPositions = normalizeAltPositions(raw?.altPositions?.length ? raw.altPositions : normP.altPositions, normP.pos);
       const numRaw = Number(raw?.number ?? raw?.num);
       const number = Number.isFinite(numRaw) && numRaw > 0 && numRaw <= 99 ? Math.round(numRaw) : null;
       const born = normalizeBirthDateStr(String(raw?.born || raw?.birthDate || raw?.dob || raw?.birthday || raw?.dateOfBirth || raw?.birth_date || ""));
-      const rawNation = normalizeTmCountry(String(raw?.nation || raw?.nationality || raw?.country || raw?.citizenship || raw?.nat || ""));
+      let rawNation = normalizeTmCountry(String(raw?.nation || raw?.nationality || raw?.country || raw?.citizenship || raw?.nat || ""));
+      if (rawNation && /[a-zA-Z\u00C0-\u024F]{2,}/.test(rawNation)) {
+        rawNation = normalizeTmCountry(rawNation);
+      }
       normalizedPreDedup.push({
         number,
         name,

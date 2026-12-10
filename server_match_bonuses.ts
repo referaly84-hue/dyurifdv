@@ -5,7 +5,10 @@ export type TeamBonusCondition =
   | "draw_or_win"
   | "win_2plus"
   | "clean_sheet_win"
-  | "score_2plus";
+  | "score_2plus"
+  | "exact_score"
+  | "custom_goals"
+  | "custom_margin";
 
 export type PlayerBonusCondition =
   | "goal"
@@ -15,13 +18,18 @@ export type PlayerBonusCondition =
   | "clean_sheet"
   | "motm"
   | "high_rating"
-  | "win_play";
+  | "win_play"
+  | "custom_targets";
 
 export interface TeamBonusConfig {
   enabled: boolean;
   condition: TeamBonusCondition;
   amount: number;
   motivationNote?: string;
+  targetMyGoals?: number;
+  targetOppGoals?: number;
+  targetGoalsMin?: number;
+  targetMarginMin?: number;
 }
 
 export interface PlayerBonusItem {
@@ -32,6 +40,10 @@ export interface PlayerBonusItem {
   condition: PlayerBonusCondition;
   amount: number;
   note?: string;
+  targetGoals?: number;
+  targetAssists?: number;
+  targetGa?: number;
+  targetRating?: number;
 }
 
 export interface SettledPlayerBonusResult {
@@ -165,6 +177,27 @@ export const TEAM_BONUS_CONDITIONS: Array<{
     promptRule: "Смелая игра в атаке, активные подключения и нацеленность на минимум два забитых гола.",
     styleBias: "attack",
   },
+  {
+    id: "exact_score",
+    label: "✏️ Свой точный счёт матча (X : Y)",
+    shortLabel: "Точный счёт",
+    promptRule: "Руководство назначило целевую премию за конкретный счёт матча — команда предельно сосредоточена на удержании нужного результата.",
+    styleBias: "balanced",
+  },
+  {
+    id: "custom_goals",
+    label: "✏️ Своё количество голов команды (N+)",
+    shortLabel: "Свои голы",
+    promptRule: "Команда играет агрессивно впереди и заряжена забить указанное количество мячей.",
+    styleBias: "attack",
+  },
+  {
+    id: "custom_margin",
+    label: "✏️ Своя победа с разницей (N+ мячей)",
+    shortLabel: "Своя разница",
+    promptRule: "Команда стремится победить с заданной крупной разницей мячей и не сбавляет обороты.",
+    styleBias: "attack",
+  },
 ];
 
 export const PLAYER_BONUS_CONDITIONS: Array<{
@@ -230,11 +263,34 @@ export const PLAYER_BONUS_CONDITIONS: Array<{
     promptHint: "работает на команду с повышенной самоотдачей ради победы",
     styleBias: "balanced",
   },
+  {
+    id: "custom_targets",
+    label: "✏️ Свои показатели (голы / пасы / гол+пас / оценка)",
+    shortLabel: "Свои цели",
+    promptHint: "имеет персональный целевой план по результативным действиям и выкладывается ради его выполнения",
+    styleBias: "attack",
+  },
 ];
 
 function fmtEuro(n: number): string {
   const v = Math.round(Number(n || 0));
   return v < 0 ? "-€" + Math.abs(v).toLocaleString("ru-RU") : "€" + v.toLocaleString("ru-RU");
+}
+
+function pluralRu(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(Math.round(n));
+  const m100 = abs % 100;
+  const m10 = abs % 10;
+  if (m100 >= 11 && m100 <= 14) return many;
+  if (m10 === 1) return one;
+  if (m10 >= 2 && m10 <= 4) return few;
+  return many;
+}
+
+function clampInt(val: any, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
 }
 
 function ensureBonusesDb(db: any) {
@@ -269,12 +325,76 @@ export function getBonusPresetsForTeam(comp?: string) {
   };
 }
 
-export function teamBonusConditionMeta(cond: string) {
-  return TEAM_BONUS_CONDITIONS.find((c) => c.id === cond) || TEAM_BONUS_CONDITIONS[0];
+export function teamBonusConditionMeta(cond: string, tb?: Partial<TeamBonusConfig> | null) {
+  const base = TEAM_BONUS_CONDITIONS.find((c) => c.id === cond) || TEAM_BONUS_CONDITIONS[0];
+  if (cond === "exact_score") {
+    const my = clampInt(tb?.targetMyGoals, 0, 15, 2);
+    const opp = clampInt(tb?.targetOppGoals, 0, 15, 0);
+    const styleBias: "balanced" | "attack" | "defense" =
+      my > opp && opp === 0 ? "defense" : my >= 2 ? "attack" : "balanced";
+    return {
+      ...base,
+      label: `Точный счёт матча ${my}:${opp}`,
+      shortLabel: `Счёт ${my}:${opp}`,
+      promptRule:
+        my > opp
+          ? `Руководство обещало особую премию за точный счёт матча ${my}:${opp} в пользу команды — игроки стараются забить нужные мячи и грамотно удержать этот результат.`
+          : `Руководство обещало премию за итоговый счёт матча ${my}:${opp} — команда выстраивает игру под заданный результат.`,
+      styleBias,
+    };
+  }
+  if (cond === "custom_goals") {
+    const n = clampInt(tb?.targetGoalsMin, 1, 15, 3);
+    const word = pluralRu(n, "гол", "гола", "голов");
+    return {
+      ...base,
+      label: `Забить ${n}+ ${word} командой`,
+      shortLabel: `${n}+ ${word}`,
+      promptRule: `Команда нацелена на результативный футбол и старается забить минимум ${n} ${word}, не сбавляя атакующий натиск.`,
+      styleBias: "attack" as const,
+    };
+  }
+  if (cond === "custom_margin") {
+    const n = clampInt(tb?.targetMarginMin, 1, 15, 3);
+    const word = pluralRu(n, "мяч", "мяча", "мячей");
+    return {
+      ...base,
+      label: `Победа с разницей ${n}+ ${word}`,
+      shortLabel: `Победа +${n}`,
+      promptRule: `Команда не останавливается при небольшом перевесе и дожимает соперника ради победы с разницей минимум в ${n} ${word}.`,
+      styleBias: "attack" as const,
+    };
+  }
+  return base;
 }
 
-export function playerBonusConditionMeta(cond: string) {
-  return PLAYER_BONUS_CONDITIONS.find((c) => c.id === cond) || PLAYER_BONUS_CONDITIONS[0];
+export function playerBonusConditionMeta(cond: string, pb?: Partial<PlayerBonusItem> | null) {
+  const base = PLAYER_BONUS_CONDITIONS.find((c) => c.id === cond) || PLAYER_BONUS_CONDITIONS[0];
+  if (cond === "custom_targets") {
+    const tg = clampInt(pb?.targetGoals, 0, 15, 0);
+    const ta = clampInt(pb?.targetAssists, 0, 15, 0);
+    const tga = clampInt(pb?.targetGa, 0, 20, 0);
+    const rawR = Number(pb?.targetRating || 0);
+    const tr = Number.isFinite(rawR) && rawR >= 6 ? Math.min(10, Math.round(rawR * 10) / 10) : 0;
+
+    const parts: string[] = [];
+    if (tg > 0) parts.push(`${tg}+ ${pluralRu(tg, "гол", "гола", "голов")}`);
+    if (ta > 0) parts.push(`${ta}+ ${pluralRu(ta, "ассист", "ассиста", "ассистов")}`);
+    if (tga > 0) parts.push(`${tga}+ по гол+пас`);
+    if (tr >= 6) parts.push(`оценка ≥ ${tr.toFixed(1)}`);
+
+    const summary = parts.length ? parts.join(" и ") : "свои показатели";
+    const styleBias: "attack" | "defense" | "balanced" =
+      tg > 0 || ta > 0 || tga > 0 ? "attack" : "balanced";
+    return {
+      ...base,
+      label: parts.length ? `Своё: ${summary}` : base.label,
+      shortLabel: parts.length ? summary : base.shortLabel,
+      promptHint: `получил персональное задание на матч (${summary}) — максимально мотивирован на достижение именно этих показателей`,
+      styleBias,
+    };
+  }
+  return base;
 }
 
 export function bonusKey(fixtureId: string, teamId: string): string {
@@ -350,7 +470,7 @@ export function buildMatchBonusImpact(ctx: MatchBonusContext, f: any, tid: strin
           : benchSet.has(pb.playerId)
             ? "bench"
             : "out";
-      const meta = playerBonusConditionMeta(pb.condition);
+      const meta = playerBonusConditionMeta(pb.condition, pb);
       return {
         ...pb,
         playerName: pObj?.name || pb.playerName || pb.playerId,
@@ -370,7 +490,7 @@ export function buildMatchBonusImpact(ctx: MatchBonusContext, f: any, tid: strin
   if (tb) {
     const ratio = tb.amount / ref;
     teamPowerMod = Math.min(1.05, 0.22 + Math.log1p(ratio) * 0.42);
-    const meta = teamBonusConditionMeta(tb.condition);
+    const meta = teamBonusConditionMeta(tb.condition, tb);
     if (meta.styleBias === "attack") attackMod += Math.min(0.12, 0.04 + Math.log1p(ratio) * 0.035);
     else if (meta.styleBias === "defense") defenseMod += Math.min(0.12, 0.04 + Math.log1p(ratio) * 0.035);
     else {
@@ -389,7 +509,7 @@ export function buildMatchBonusImpact(ctx: MatchBonusContext, f: any, tid: strin
     const pRatio = pb.amount / (ref * 0.28);
     const pMod = Math.min(0.22, 0.06 + Math.log1p(pRatio) * 0.08) * weight;
     playersPowerMod += pMod;
-    const meta = playerBonusConditionMeta(pb.condition);
+    const meta = playerBonusConditionMeta(pb.condition, pb);
     if (meta.styleBias === "attack") attackMod += 0.025 * weight;
     else if (meta.styleBias === "defense") defenseMod += 0.025 * weight;
   }
@@ -411,7 +531,7 @@ export function buildMatchBonusImpact(ctx: MatchBonusContext, f: any, tid: strin
   const teamName = ctx.tn(tid);
   const promptLines: string[] = [];
   if (tb) {
-    const meta = teamBonusConditionMeta(tb.condition);
+    const meta = teamBonusConditionMeta(tb.condition, tb);
     const notePart = tb.motivationNote?.trim() ? ` Обращение руководства к команде: «${tb.motivationNote.trim()}».` : "";
     promptLines.push(
       `КОМАНДНЫЕ ПРЕМИАЛЬНЫЕ (${teamName}): обещана премия ${fmtEuro(tb.amount)} при условии «${meta.label}». ${meta.promptRule}${notePart}`
@@ -431,7 +551,7 @@ export function buildMatchBonusImpact(ctx: MatchBonusContext, f: any, tid: strin
 
   const shortParts: string[] = [];
   if (tb) {
-    shortParts.push(`Команде ${fmtEuro(tb.amount)} (${teamBonusConditionMeta(tb.condition).shortLabel})`);
+    shortParts.push(`Команде ${fmtEuro(tb.amount)} (${teamBonusConditionMeta(tb.condition, tb).shortLabel})`);
   }
   if (enrichedPlayers.length) {
     const pSum = enrichedPlayers.reduce((a, b) => a + b.amount, 0);
@@ -512,6 +632,22 @@ export function saveMatchBonusRecord(
     condition: tbCondValid,
     amount: tbAmount,
     motivationNote: String(rawTb.motivationNote || "").trim().slice(0, 400),
+    ...(tbCondValid === "exact_score"
+      ? {
+          targetMyGoals: clampInt(rawTb.targetMyGoals, 0, 15, 2),
+          targetOppGoals: clampInt(rawTb.targetOppGoals, 0, 15, 0),
+        }
+      : {}),
+    ...(tbCondValid === "custom_goals"
+      ? {
+          targetGoalsMin: clampInt(rawTb.targetGoalsMin, 1, 15, 3),
+        }
+      : {}),
+    ...(tbCondValid === "custom_margin"
+      ? {
+          targetMarginMin: clampInt(rawTb.targetMarginMin, 1, 15, 3),
+        }
+      : {}),
   };
 
   const validPlayerIds = new Set<string>([
@@ -529,8 +665,6 @@ export function saveMatchBonusRecord(
     const cond: PlayerBonusCondition = PLAYER_BONUS_CONDITIONS.some((c) => c.id === item.condition)
       ? item.condition
       : "goal";
-    const pairKey = `${pid}:${cond}`;
-    if (seenPairs.has(pairKey)) continue;
     const amt = Math.round(Number(item.amount || 0));
     if (!Number.isFinite(amt) || amt <= 0) continue;
     if (amt < presets.minPlayer) {
@@ -539,16 +673,44 @@ export function saveMatchBonusRecord(
     if (amt > 50000000) {
       return { ok: false, error: "Слишком большая сумма индивидуальной премии (максимум €50 000 000)" };
     }
+
     const pObj = ctx.player(pid);
+    const pName = pObj?.name || String(item.playerName || pid);
+
+    let customFields: Partial<PlayerBonusItem> = {};
+    let pairKey = `${pid}:${cond}`;
+    if (cond === "custom_targets") {
+      const tg = clampInt(item.targetGoals, 0, 15, 0);
+      const ta = clampInt(item.targetAssists, 0, 15, 0);
+      const tga = clampInt(item.targetGa, 0, 20, 0);
+      const rawR = Number(item.targetRating || 0);
+      const tr = Number.isFinite(rawR) && rawR >= 6 ? Math.min(10, Math.round(rawR * 10) / 10) : 0;
+      if (tg <= 0 && ta <= 0 && tga <= 0 && tr < 6) {
+        return {
+          ok: false,
+          error: `Для своего условия игрока «${pName}» укажите хотя бы один показатель: голы, ассисты, гол+пас или оценку (от 6.0).`,
+        };
+      }
+      customFields = {
+        ...(tg > 0 ? { targetGoals: tg } : {}),
+        ...(ta > 0 ? { targetAssists: ta } : {}),
+        ...(tga > 0 ? { targetGa: tga } : {}),
+        ...(tr >= 6 ? { targetRating: tr } : {}),
+      };
+      pairKey = `${pid}:${cond}:g${tg}:a${ta}:ga${tga}:r${tr}`;
+    }
+
+    if (seenPairs.has(pairKey)) continue;
     seenPairs.add(pairKey);
     playerBonuses.push({
       id: String(item.id || "").trim() || ctx.uid(),
       playerId: pid,
-      playerName: pObj?.name || String(item.playerName || pid),
+      playerName: pName,
       pos: pObj?.pos || String(item.pos || ""),
       condition: cond,
       amount: amt,
       note: String(item.note || "").trim().slice(0, 200),
+      ...customFields,
     });
     if (playerBonuses.length >= 6) break;
   }
@@ -646,6 +808,26 @@ export function settleMatchBonuses(ctx: MatchBonusContext, f: any, m: any) {
       } else if (cond === "score_2plus") {
         teamBonusMet = myGoals >= 2;
         teamBonusReason = teamBonusMet ? `Команда забила ${myGoals} мяч(а) (${scoreStr})` : `Забито меньше 2 мячей (${scoreStr})`;
+      } else if (cond === "exact_score") {
+        const expMy = clampInt(rec.teamBonus.targetMyGoals, 0, 15, 2);
+        const expOpp = clampInt(rec.teamBonus.targetOppGoals, 0, 15, 0);
+        teamBonusMet = myGoals === expMy && oppGoals === expOpp;
+        teamBonusReason = teamBonusMet
+          ? `Угадан точный счёт в пользу команды (${myGoals}:${oppGoals})`
+          : `Итоговый счёт ${myGoals}:${oppGoals} (нужно было ${expMy}:${expOpp})`;
+      } else if (cond === "custom_goals") {
+        const expN = clampInt(rec.teamBonus.targetGoalsMin, 1, 15, 3);
+        teamBonusMet = myGoals >= expN;
+        teamBonusReason = teamBonusMet
+          ? `Команда забила ${myGoals} (цель ${expN}+)`
+          : `Забито ${myGoals} (нужно было ${expN}+)`;
+      } else if (cond === "custom_margin") {
+        const expM = clampInt(rec.teamBonus.targetMarginMin, 1, 15, 3);
+        const diff = myGoals - oppGoals;
+        teamBonusMet = diff >= expM;
+        teamBonusReason = teamBonusMet
+          ? `Победа с разницей +${diff} (${scoreStr})`
+          : `Разница ${diff >= 0 ? `+${diff}` : diff} (нужно было +${expM})`;
       }
       if (teamBonusMet) {
         teamBonusPaid = Math.round(Number(rec.teamBonus.amount || 0));
@@ -661,7 +843,7 @@ export function settleMatchBonuses(ctx: MatchBonusContext, f: any, m: any) {
       const goals = Number(ps?.g || 0);
       const assists = Number(ps?.a || 0);
       const rating = ratingByPid.get(pb.playerId) || 0;
-      const condMeta = playerBonusConditionMeta(pb.condition);
+      const condMeta = playerBonusConditionMeta(pb.condition, pb);
 
       let met = false;
       let reason = "";
@@ -696,6 +878,30 @@ export function settleMatchBonuses(ctx: MatchBonusContext, f: any, m: any) {
       } else if (pb.condition === "win_play") {
         met = wonMatch;
         reason = met ? `Сыграл в победном матче (${scoreStr})` : `Матч не выигран (${scoreStr})`;
+      } else if (pb.condition === "custom_targets") {
+        const tg = clampInt(pb.targetGoals, 0, 15, 0);
+        const ta = clampInt(pb.targetAssists, 0, 15, 0);
+        const tga = clampInt(pb.targetGa, 0, 20, 0);
+        const rawR = Number(pb.targetRating || 0);
+        const tr = Number.isFinite(rawR) && rawR >= 6 ? Math.min(10, Math.round(rawR * 10) / 10) : 0;
+
+        const hasAny = tg > 0 || ta > 0 || tga > 0 || tr >= 6;
+        const okG = tg <= 0 || goals >= tg;
+        const okA = ta <= 0 || assists >= ta;
+        const okGa = tga <= 0 || goals + assists >= tga;
+        const okR = tr < 6 || rating >= tr;
+        met = hasAny && okG && okA && okGa && okR;
+
+        const detParts: string[] = [];
+        if (tg > 0) detParts.push(`голы ${goals}/${tg}`);
+        if (ta > 0) detParts.push(`ассисты ${assists}/${ta}`);
+        if (tga > 0) detParts.push(`гол+пас ${goals + assists}/${tga}`);
+        if (tr >= 6) detParts.push(`оценка ${rating ? rating.toFixed(1) : "—"}/${tr.toFixed(1)}`);
+        reason = hasAny
+          ? met
+            ? `Выполнено: ${detParts.join(", ")}`
+            : `Не выполнено: ${detParts.join(", ")}`
+          : "Не заданы целевые показатели";
       }
 
       const paid = met ? Math.round(Number(pb.amount || 0)) : 0;
@@ -741,7 +947,7 @@ export function settleMatchBonuses(ctx: MatchBonusContext, f: any, m: any) {
           newBudget: runningBudget,
           type: "match_bonus_team",
           typeLabel: "Премия команде за матч",
-          description: `Командные премиальные за матч ${matchLabel} (${teamBonusConditionMeta(rec.teamBonus.condition).label}): −${fmtEuro(teamBonusPaid)}`,
+          description: `Командные премиальные за матч ${matchLabel} (${teamBonusConditionMeta(rec.teamBonus.condition, rec.teamBonus).label}): −${fmtEuro(teamBonusPaid)}`,
           fixtureId: f.id,
           date: nowIso,
         });
@@ -769,7 +975,7 @@ export function settleMatchBonuses(ctx: MatchBonusContext, f: any, m: any) {
       }
 
       const paidParts: string[] = [];
-      if (teamBonusPaid > 0) paidParts.push(`команде ${fmtEuro(teamBonusPaid)} (${teamBonusConditionMeta(rec.teamBonus.condition).shortLabel})`);
+      if (teamBonusPaid > 0) paidParts.push(`команде ${fmtEuro(teamBonusPaid)} (${teamBonusConditionMeta(rec.teamBonus.condition, rec.teamBonus).shortLabel})`);
       const paidPlayers = playerResults.filter((x) => x.paid > 0);
       if (paidPlayers.length) {
         paidParts.push(paidPlayers.map((x) => `${x.playerName}: ${fmtEuro(x.paid)} (${x.conditionLabel})`).join(", "));

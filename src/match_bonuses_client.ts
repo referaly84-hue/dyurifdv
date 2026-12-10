@@ -58,6 +58,61 @@ function fmtCompactEur(n: number): string {
   return `€${v}`;
 }
 
+function pluralRuClient(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(Math.round(n));
+  const m100 = abs % 100;
+  const m10 = abs % 10;
+  if (m100 >= 11 && m100 <= 14) return many;
+  if (m10 === 1) return one;
+  if (m10 >= 2 && m10 <= 4) return few;
+  return many;
+}
+
+function formatTeamCustomPreview(state: {
+  teamCondition: string;
+  teamMyGoals: number;
+  teamOppGoals: number;
+  teamGoalsMin: number;
+  teamMarginMin: number;
+}): string {
+  if (state.teamCondition === "exact_score") {
+    return `Условие: точный счёт ${state.teamMyGoals}:${state.teamOppGoals}`;
+  }
+  if (state.teamCondition === "custom_goals") {
+    const n = Math.max(1, state.teamGoalsMin || 1);
+    return `Условие: забить ${n}+ ${pluralRuClient(n, "гол", "гола", "голов")}`;
+  }
+  if (state.teamCondition === "custom_margin") {
+    const n = Math.max(1, state.teamMarginMin || 1);
+    return `Условие: победа с разницей ${n}+ ${pluralRuClient(n, "мяч", "мяча", "мячей")}`;
+  }
+  return "";
+}
+
+function formatPlayerCustomPreview(pb: {
+  targetGoals?: number;
+  targetAssists?: number;
+  targetGa?: number;
+  targetRating?: number;
+}): { text: string; valid: boolean } {
+  const tg = Math.max(0, Math.round(Number(pb.targetGoals || 0)));
+  const ta = Math.max(0, Math.round(Number(pb.targetAssists || 0)));
+  const tga = Math.max(0, Math.round(Number(pb.targetGa || 0)));
+  const rawR = Number(pb.targetRating || 0);
+  const tr = Number.isFinite(rawR) && rawR >= 6 ? Math.min(10, Math.round(rawR * 10) / 10) : 0;
+
+  const parts: string[] = [];
+  if (tg > 0) parts.push(`${tg}+ ${pluralRuClient(tg, "гол", "гола", "голов")}`);
+  if (ta > 0) parts.push(`${ta}+ ${pluralRuClient(ta, "ассист", "ассиста", "ассистов")}`);
+  if (tga > 0) parts.push(`${tga}+ по гол+пас`);
+  if (tr >= 6) parts.push(`оценка ≥ ${tr.toFixed(1)}`);
+
+  if (!parts.length) {
+    return { text: "Укажите хотя бы один показатель", valid: false };
+  }
+  return { text: `Цель: ${parts.join(" и ")}`, valid: true };
+}
+
 function ensureBonusStyles() {
   if (typeof document === "undefined") return;
   let st = document.getElementById("rpl_bonuses_styles") as HTMLStyleElement | null;
@@ -104,6 +159,53 @@ function ensureBonusStyles() {
     }
     .mb-player-grid{display:grid;grid-template-columns:1.25fr 1.1fr 0.75fr auto;gap:8px;align-items:center}
     @media(max-width:760px){.mb-player-grid{grid-template-columns:1fr}}
+    .mb-custom-box{
+      margin-top:8px;
+      padding:8px 10px;
+      border-radius:8px;
+      background:#f8fafc;
+      border:1px solid #dbe4dc;
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .mb-custom-fields{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px;
+      align-items:center;
+    }
+    .mb-custom-field{
+      display:flex;
+      align-items:center;
+      gap:5px;
+      font-size:12px;
+      font-weight:600;
+      color:#334155;
+    }
+    .mb-custom-num{
+      width:62px;
+      text-align:center;
+      font-weight:800;
+      padding:4px 6px;
+      font-size:12.5px;
+    }
+    .mb-custom-preview{
+      font-size:11.5px;
+      font-weight:700;
+      color:#166534;
+      background:#dcfce7;
+      border:1px solid #86efac;
+      padding:3px 9px;
+      border-radius:6px;
+    }
+    .mb-custom-preview.invalid{
+      color:#991b1b;
+      background:#fee2e2;
+      border-color:#fca5a5;
+    }
     .mb-summary{
       margin-top:12px;
       padding:10px 12px;
@@ -203,6 +305,9 @@ const DEFAULT_TEAM_CONDS = [
   { id: "win_2plus", label: "За уверенную победу (разница 2+ мяча)" },
   { id: "clean_sheet_win", label: "За «сухую» победу (0 пропущенных)" },
   { id: "score_2plus", label: "За 2+ забитых мяча командой" },
+  { id: "exact_score", label: "✏️ Свой точный счёт матча (X : Y)" },
+  { id: "custom_goals", label: "✏️ Своё количество голов команды (N+)" },
+  { id: "custom_margin", label: "✏️ Своя победа с разницей (N+ мячей)" },
 ];
 
 const DEFAULT_PLAYER_CONDS = [
@@ -214,6 +319,7 @@ const DEFAULT_PLAYER_CONDS = [
   { id: "motm", label: "Лучший игрок матча (MOTM)" },
   { id: "high_rating", label: "Оценка за матч ≥ 7.5" },
   { id: "win_play", label: "За выход на поле в победном матче" },
+  { id: "custom_targets", label: "✏️ Свои показатели (голы / пасы / гол+пас / оценка)" },
 ];
 
 function computeClientMotivationPreview(
@@ -250,6 +356,9 @@ function computeClientMotivationPreview(
           : "Стандартный настрой";
   return { pct, label, active: pct > 0 };
 }
+
+const LOCKED_CONTROL_SELECTOR =
+  "#mb_team_enabled, #mb_team_cond, #mb_team_amt, #mb_team_note, #mb_tc_my, #mb_tc_opp, #mb_tc_goals, #mb_tc_margin, .mb-team-chip, #mb_add_player, .mb-p-sel, .mb-p-cond, .mb-p-amt, .mb-p-chip, .mb-p-note, .mb-p-del, .mb-p-tg, .mb-p-ta, .mb-p-tga, .mb-p-tr";
 
 function mountBonusEditor(
   container: HTMLElement,
@@ -289,11 +398,16 @@ function mountBonusEditor(
   let startersSet = opts.startersSet || new Set<string>();
   let benchSet = opts.benchSet || new Set<string>();
 
+  const exTb = existing?.teamBonus || {};
   const state = {
-    teamEnabled: !!(existing?.teamBonus?.enabled && Number(existing?.teamBonus?.amount || 0) > 0),
-    teamCondition: existing?.teamBonus?.condition || "win",
-    teamAmount: Number(existing?.teamBonus?.amount || presets.teamPresets[1] || 150000),
-    motivationNote: String(existing?.teamBonus?.motivationNote || ""),
+    teamEnabled: !!(exTb.enabled && Number(exTb.amount || 0) > 0),
+    teamCondition: exTb.condition || "win",
+    teamAmount: Number(exTb.amount || presets.teamPresets[1] || 150000),
+    motivationNote: String(exTb.motivationNote || ""),
+    teamMyGoals: Number.isFinite(Number(exTb.targetMyGoals)) ? Math.max(0, Math.min(15, Math.round(Number(exTb.targetMyGoals)))) : 2,
+    teamOppGoals: Number.isFinite(Number(exTb.targetOppGoals)) ? Math.max(0, Math.min(15, Math.round(Number(exTb.targetOppGoals)))) : 0,
+    teamGoalsMin: Number.isFinite(Number(exTb.targetGoalsMin)) ? Math.max(1, Math.min(15, Math.round(Number(exTb.targetGoalsMin)))) : 3,
+    teamMarginMin: Number.isFinite(Number(exTb.targetMarginMin)) ? Math.max(1, Math.min(15, Math.round(Number(exTb.targetMarginMin)))) : 3,
     playerBonuses: Array.isArray(existing?.playerBonuses)
       ? existing.playerBonuses.map((x: any) => ({
           id: x.id || Math.random().toString(36).slice(2, 9),
@@ -301,6 +415,10 @@ function mountBonusEditor(
           condition: String(x.condition || "goal"),
           amount: Number(x.amount || presets.playerPresets[1] || 30000),
           note: String(x.note || ""),
+          targetGoals: Math.max(0, Math.round(Number(x.targetGoals || 0))),
+          targetAssists: Math.max(0, Math.round(Number(x.targetAssists || 0))),
+          targetGa: Math.max(0, Math.round(Number(x.targetGa || 0))),
+          targetRating: Number(x.targetRating || 0) >= 6 ? Math.min(10, Math.round(Number(x.targetRating) * 10) / 10) : 0,
         }))
       : [],
   };
@@ -317,6 +435,22 @@ function mountBonusEditor(
       condition: state.teamCondition,
       amount: state.teamEnabled ? Math.max(0, Math.round(Number(state.teamAmount || 0))) : 0,
       motivationNote: state.motivationNote.trim(),
+      ...(state.teamCondition === "exact_score"
+        ? {
+            targetMyGoals: Math.max(0, Math.min(15, Math.round(Number(state.teamMyGoals || 0)))),
+            targetOppGoals: Math.max(0, Math.min(15, Math.round(Number(state.teamOppGoals || 0)))),
+          }
+        : {}),
+      ...(state.teamCondition === "custom_goals"
+        ? {
+            targetGoalsMin: Math.max(1, Math.min(15, Math.round(Number(state.teamGoalsMin || 1)))),
+          }
+        : {}),
+      ...(state.teamCondition === "custom_margin"
+        ? {
+            targetMarginMin: Math.max(1, Math.min(15, Math.round(Number(state.teamMarginMin || 1)))),
+          }
+        : {}),
     },
     playerBonuses: state.playerBonuses
       .filter((pb: any) => pb.playerId && Number(pb.amount || 0) > 0)
@@ -330,6 +464,17 @@ function mountBonusEditor(
           condition: pb.condition,
           amount: Math.max(0, Math.round(Number(pb.amount || 0))),
           note: String(pb.note || "").trim(),
+          ...(pb.condition === "custom_targets"
+            ? {
+                targetGoals: Math.max(0, Math.min(15, Math.round(Number(pb.targetGoals || 0)))),
+                targetAssists: Math.max(0, Math.min(15, Math.round(Number(pb.targetAssists || 0)))),
+                targetGa: Math.max(0, Math.min(20, Math.round(Number(pb.targetGa || 0)))),
+                targetRating:
+                  Number(pb.targetRating || 0) >= 6
+                    ? Math.min(10, Math.round(Number(pb.targetRating) * 10) / 10)
+                    : 0,
+              }
+            : {}),
         };
       }),
   });
@@ -372,6 +517,54 @@ function mountBonusEditor(
     `;
   };
 
+  const renderTeamCustomFieldsHtml = () => {
+    const previewText = formatTeamCustomPreview(state);
+    if (!previewText) return "";
+    if (state.teamCondition === "exact_score") {
+      return `
+        <div class="mb-custom-box" id="mb_team_custom_box">
+          <div class="mb-custom-fields">
+            <label class="mb-custom-field">
+              <span>Наши голы:</span>
+              <input type="number" id="mb_tc_my" class="mb-custom-num" min="0" max="15" value="${state.teamMyGoals}">
+            </label>
+            <span style="font-weight:900;font-size:15px">:</span>
+            <label class="mb-custom-field">
+              <input type="number" id="mb_tc_opp" class="mb-custom-num" min="0" max="15" value="${state.teamOppGoals}">
+              <span>Голы соперника</span>
+            </label>
+          </div>
+          <span class="mb-custom-preview" id="mb_tc_preview">${escHtml(previewText)}</span>
+        </div>
+      `;
+    }
+    if (state.teamCondition === "custom_goals") {
+      return `
+        <div class="mb-custom-box" id="mb_team_custom_box">
+          <div class="mb-custom-fields">
+            <label class="mb-custom-field">
+              <span>Минимум голов нашей команды:</span>
+              <input type="number" id="mb_tc_goals" class="mb-custom-num" min="1" max="15" value="${state.teamGoalsMin}">
+            </label>
+          </div>
+          <span class="mb-custom-preview" id="mb_tc_preview">${escHtml(previewText)}</span>
+        </div>
+      `;
+    }
+    return `
+      <div class="mb-custom-box" id="mb_team_custom_box">
+        <div class="mb-custom-fields">
+          <label class="mb-custom-field">
+            <span>Победа с разницей не менее:</span>
+            <input type="number" id="mb_tc_margin" class="mb-custom-num" min="1" max="15" value="${state.teamMarginMin}">
+            <span>мяч(ей)</span>
+          </label>
+        </div>
+        <span class="mb-custom-preview" id="mb_tc_preview">${escHtml(previewText)}</span>
+      </div>
+    `;
+  };
+
   const render = () => {
     const tChips = (presets.teamPresets || [])
       .map(
@@ -401,6 +594,34 @@ function mountBonusEditor(
               `<button type="button" class="mb-chip mb-p-chip ${pb.amount === v ? "on" : ""}" data-pidx="${idx}" data-val="${v}">${fmtCompactEur(v)}</button>`
           )
           .join("");
+        const customPrev = pb.condition === "custom_targets" ? formatPlayerCustomPreview(pb) : null;
+        const customPlayerHtml =
+          pb.condition === "custom_targets"
+            ? `
+              <div class="mb-custom-box" style="margin-top:0">
+                <div class="mb-custom-fields">
+                  <label class="mb-custom-field">
+                    <span>Голов ≥</span>
+                    <input type="number" class="mb-custom-num mb-p-tg" data-pidx="${idx}" min="0" max="15" value="${pb.targetGoals || 0}">
+                  </label>
+                  <label class="mb-custom-field">
+                    <span>Пасов ≥</span>
+                    <input type="number" class="mb-custom-num mb-p-ta" data-pidx="${idx}" min="0" max="15" value="${pb.targetAssists || 0}">
+                  </label>
+                  <label class="mb-custom-field">
+                    <span>Гол+пас ≥</span>
+                    <input type="number" class="mb-custom-num mb-p-tga" data-pidx="${idx}" min="0" max="20" value="${pb.targetGa || 0}">
+                  </label>
+                  <label class="mb-custom-field">
+                    <span>Оценка ≥</span>
+                    <input type="number" class="mb-custom-num mb-p-tr" data-pidx="${idx}" min="6" max="10" step="0.1" value="${pb.targetRating >= 6 ? pb.targetRating : ""}" placeholder="—">
+                  </label>
+                </div>
+                <span class="mb-custom-preview ${customPrev?.valid ? "" : "invalid"}" data-pidx-prev="${idx}">${escHtml(customPrev?.text || "")}</span>
+              </div>
+            `
+            : "";
+
         return `
           <div class="mb-player-row" data-pidx="${idx}">
             <div class="mb-player-grid">
@@ -412,6 +633,7 @@ function mountBonusEditor(
               <input type="number" min="${presets.minPlayer}" step="1000" class="mb-p-amt" data-pidx="${idx}" value="${pb.amount}" placeholder="Сумма €" style="font-weight:700">
               <button type="button" class="btn sm alt mb-p-del" data-pidx="${idx}" title="Удалить премию игроку" style="padding:5px 9px">✕</button>
             </div>
+            ${customPlayerHtml}
             <div class="mb-presets" style="align-items:center;justify-content:space-between;gap:8px">
               <div class="mb-presets" style="margin-top:0">${pChips}</div>
               <input type="text" class="mb-p-note" data-pidx="${idx}" value="${escHtml(pb.note || "")}" maxlength="200" placeholder="Личное напутствие игроку (необязательно, попадёт в установку)" style="flex:1;min-width:210px;font-size:12px;padding:5px 8px">
@@ -432,7 +654,7 @@ function mountBonusEditor(
           </div>
         </div>
         <div class="muted small" style="line-height:1.45">
-          Обещанные премиальные передаются напрямую в сценарий матча (ИИ-промпт) и повышают боевую мотивацию команды и выбранных игроков. Средства списываются <b>только после финального свистка</b> и только если условие выполнено. <span id="mb_unlock_note">${(f?.lineupLockExempt || f?.bonusLockExempt) ? "Для вторых команд настройка доступна вплоть до старта матча (ограничение 10 минут снято)." : "Настройка доступна не позднее чем за 10 минут до начала матча."}</span>
+          Обещанные премиальные передаются напрямую в сценарий матча (ИИ-промпт) и повышают боевую мотивацию команды и выбранных игроков. Вы можете выбрать готовое условие или задать свои точные цифры (счёт матча, голы, ассисты, гол+пас, оценка). Средства списываются <b>только после финального свистка</b> и только если условие выполнено. <span id="mb_unlock_note">${(f?.lineupLockExempt || f?.bonusLockExempt) ? "Для вторых команд настройка доступна вплоть до старта матча (ограничение 10 минут снято)." : "Настройка доступна не позднее чем за 10 минут до начала матча."}</span>
         </div>
         <div id="mb_lock_banner" class="mb-lock-banner" style="display:none">🔒 До начала матча осталось менее 10 минут — настройка и изменение премиальных на матч уже закрыты.</div>
 
@@ -448,6 +670,7 @@ function mountBonusEditor(
                 <select id="mb_team_cond" style="width:100%">
                   ${teamConds.map((cd: any) => `<option value="${escHtml(cd.id)}" ${cd.id === state.teamCondition ? "selected" : ""}>${escHtml(cd.label)}</option>`).join("")}
                 </select>
+                ${renderTeamCustomFieldsHtml()}
               </div>
               <div>
                 <label class="small" style="display:block;font-weight:600;margin-bottom:4px">Сумма премии команде (€)</label>
@@ -467,7 +690,7 @@ function mountBonusEditor(
             <div style="font-weight:700;font-size:13px">🎯 Индивидуальные премии игрокам (${state.playerBonuses.length}/6)</div>
             <button type="button" class="btn sm alt" id="mb_add_player" ${canAddPlayer ? "" : "disabled"} style="font-size:11.5px;padding:4px 10px">+ Добавить премию игроку</button>
           </div>
-          <div class="muted small" style="margin-top:3px">Назначьте персональную мотивацию конкретным футболистам — за гол, ассист, сухой матч или звание лучшего игрока.</div>
+          <div class="muted small" style="margin-top:3px">Назначьте персональную мотивацию конкретным футболистам — готовое условие или своё задание (сколько голов забить, сколько пасов отдать и т.д.).</div>
           ${playerRowsHtml || `<div class="muted small" style="margin-top:8px;padding:8px 10px;background:#f8fafc;border-radius:7px">Индивидуальные премии пока не назначены.</div>`}
         </div>
 
@@ -482,18 +705,28 @@ function mountBonusEditor(
       const note = container.querySelector("#mb_unlock_note") as HTMLElement | null;
       if (note) note.style.display = locked ? "none" : "";
       if (!locked) return;
-      container
-        .querySelectorAll(
-          "#mb_team_enabled, #mb_team_cond, #mb_team_amt, #mb_team_note, .mb-team-chip, #mb_add_player, .mb-p-sel, .mb-p-cond, .mb-p-amt, .mb-p-chip, .mb-p-note, .mb-p-del"
-        )
-        .forEach((el: any) => {
-          el.disabled = true;
-        });
+      container.querySelectorAll(LOCKED_CONTROL_SELECTOR).forEach((el: any) => {
+        el.disabled = true;
+      });
     };
 
     const notifyChange = () => {
       renderSummaryOnly();
       if (opts.onChange) opts.onChange();
+    };
+
+    const syncTeamCustomPreview = () => {
+      const el = container.querySelector("#mb_tc_preview") as HTMLElement | null;
+      if (el) el.textContent = formatTeamCustomPreview(state);
+    };
+
+    const syncPlayerCustomPreview = (idx: number) => {
+      const el = container.querySelector(`.mb-custom-preview[data-pidx-prev="${idx}"]`) as HTMLElement | null;
+      const pb = state.playerBonuses[idx];
+      if (!el || !pb) return;
+      const res = formatPlayerCustomPreview(pb);
+      el.textContent = res.text;
+      el.classList.toggle("invalid", !res.valid);
     };
 
     const chk = container.querySelector("#mb_team_enabled") as HTMLInputElement | null;
@@ -517,8 +750,28 @@ function mountBonusEditor(
         return;
       }
       state.teamCondition = tCond.value;
+      render();
       notifyChange();
     });
+
+    const bindTeamCustomInt = (selector: string, key: "teamMyGoals" | "teamOppGoals" | "teamGoalsMin" | "teamMarginMin", minVal: number) => {
+      const inp = container.querySelector(selector) as HTMLInputElement | null;
+      inp?.addEventListener("input", () => {
+        if (isLocked()) {
+          inp.value = String(state[key]);
+          applyLockUi();
+          return;
+        }
+        const raw = Number(inp.value);
+        state[key] = Number.isFinite(raw) ? Math.max(minVal, Math.min(15, Math.round(raw))) : minVal;
+        syncTeamCustomPreview();
+        notifyChange();
+      });
+    };
+    bindTeamCustomInt("#mb_tc_my", "teamMyGoals", 0);
+    bindTeamCustomInt("#mb_tc_opp", "teamOppGoals", 0);
+    bindTeamCustomInt("#mb_tc_goals", "teamGoalsMin", 1);
+    bindTeamCustomInt("#mb_tc_margin", "teamMarginMin", 1);
 
     const tAmt = container.querySelector("#mb_team_amt") as HTMLInputElement | null;
     tAmt?.addEventListener("input", () => {
@@ -583,6 +836,10 @@ function mountBonusEditor(
         condition: candidate?.pos === "ВР" ? "clean_sheet" : "goal",
         amount: presets.playerPresets[1] || 30000,
         note: "",
+        targetGoals: 0,
+        targetAssists: 0,
+        targetGa: 0,
+        targetRating: 0,
       });
       render();
       notifyChange();
@@ -616,7 +873,71 @@ function mountBonusEditor(
           applyLockUi();
           return;
         }
-        if (state.playerBonuses[idx]) state.playerBonuses[idx].condition = sel.value;
+        const pb = state.playerBonuses[idx];
+        if (pb) {
+          pb.condition = sel.value;
+          if (
+            pb.condition === "custom_targets" &&
+            !pb.targetGoals &&
+            !pb.targetAssists &&
+            !pb.targetGa &&
+            (!pb.targetRating || pb.targetRating < 6)
+          ) {
+            const pObj = playerById.get(pb.playerId);
+            if (pObj?.pos === "ВР") {
+              pb.targetRating = 7.8;
+            } else {
+              pb.targetGoals = 2;
+            }
+          }
+          render();
+        }
+        notifyChange();
+      });
+    });
+
+    const bindPlayerCustomInt = (selector: string, field: "targetGoals" | "targetAssists" | "targetGa", maxVal: number) => {
+      container.querySelectorAll(selector).forEach((inp: any) => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.pidx);
+          const pb = state.playerBonuses[idx];
+          if (isLocked()) {
+            if (pb) inp.value = String(pb[field] || 0);
+            applyLockUi();
+            return;
+          }
+          if (pb) {
+            const raw = Number(inp.value);
+            pb[field] = Number.isFinite(raw) ? Math.max(0, Math.min(maxVal, Math.round(raw))) : 0;
+            syncPlayerCustomPreview(idx);
+          }
+          notifyChange();
+        });
+      });
+    };
+    bindPlayerCustomInt(".mb-p-tg", "targetGoals", 15);
+    bindPlayerCustomInt(".mb-p-ta", "targetAssists", 15);
+    bindPlayerCustomInt(".mb-p-tga", "targetGa", 20);
+
+    container.querySelectorAll(".mb-p-tr").forEach((inp: any) => {
+      inp.addEventListener("input", () => {
+        const idx = Number(inp.dataset.pidx);
+        const pb = state.playerBonuses[idx];
+        if (isLocked()) {
+          if (pb) inp.value = pb.targetRating >= 6 ? String(pb.targetRating) : "";
+          applyLockUi();
+          return;
+        }
+        if (pb) {
+          const valStr = String(inp.value || "").trim();
+          if (!valStr) {
+            pb.targetRating = 0;
+          } else {
+            const raw = Number(valStr);
+            pb.targetRating = Number.isFinite(raw) && raw >= 6 ? Math.min(10, Math.round(raw * 10) / 10) : 0;
+          }
+          syncPlayerCustomPreview(idx);
+        }
         notifyChange();
       });
     });
@@ -697,13 +1018,9 @@ function mountBonusEditor(
         const note = container.querySelector("#mb_unlock_note") as HTMLElement | null;
         if (note) note.style.display = isLocked() ? "none" : "";
         if (isLocked()) {
-          container
-            .querySelectorAll(
-              "#mb_team_enabled, #mb_team_cond, #mb_team_amt, #mb_team_note, .mb-team-chip, #mb_add_player, .mb-p-sel, .mb-p-cond, .mb-p-amt, .mb-p-chip, .mb-p-note, .mb-p-del"
-            )
-            .forEach((el: any) => {
-              el.disabled = true;
-            });
+          container.querySelectorAll(LOCKED_CONTROL_SELECTOR).forEach((el: any) => {
+            el.disabled = true;
+          });
           if (opts.onLockChange) opts.onLockChange();
         }
       }
@@ -723,13 +1040,9 @@ function mountBonusEditor(
         if (banner) banner.style.display = "";
         const note = container.querySelector("#mb_unlock_note") as HTMLElement | null;
         if (note) note.style.display = "none";
-        container
-          .querySelectorAll(
-            "#mb_team_enabled, #mb_team_cond, #mb_team_amt, #mb_team_note, .mb-team-chip, #mb_add_player, .mb-p-sel, .mb-p-cond, .mb-p-amt, .mb-p-chip, .mb-p-note, .mb-p-del"
-          )
-          .forEach((el: any) => {
-            el.disabled = true;
-          });
+        container.querySelectorAll(LOCKED_CONTROL_SELECTOR).forEach((el: any) => {
+          el.disabled = true;
+        });
       }
     },
     isLocked,

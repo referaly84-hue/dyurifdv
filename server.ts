@@ -20887,7 +20887,7 @@ function fakePeriod(a, b, ctx, prev) {
     };
     const shotThreshold = 0.13 * classAttackFactor;
     if (r < shotThreshold) {
-      const bonusShooters = fieldP.filter((p) => (bonusS?.playerBonusesByPid?.[p] || []).some((pb) => ["goal", "brace", "goal_or_assist"].includes(pb.condition)));
+      const bonusShooters = fieldP.filter((p) => (bonusS?.playerBonusesByPid?.[p] || []).some((pb) => ["goal", "brace", "goal_or_assist"].includes(pb.condition) || (pb.condition === "custom_targets" && (Number(pb.targetGoals || 0) > 0 || Number(pb.targetGa || 0) > 0))));
       const sh = (bonusShooters.length && R() < 0.38) ? pick(bonusShooters) : pickWeightedField(fieldP, "shot");
       const assister = fieldP.length > 1 ? pickWeightedField(fieldP, "pass", [sh]) : sh;
       const gk = Q.find((p) => ctx.pos[p] === "ВР") || null;

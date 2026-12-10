@@ -3140,16 +3140,17 @@ function drawChrome() {
     ['#/predictions', 'Прогноз на тур'],
     ['#/tv', 'ТВ'],
     ['#/national', 'Сборная'],
-    ['#/stadiums', 'Стадионы'],
-    ['#/peoples-rating', 'Народный рейтинг']
+    ['#/stadiums', 'Стадионы']
   );
   if (S.me?.role === 'admin') links.push(['#/weather', '🌤️ Погода']);
   if (S.me?.role === 'club') links.push(['#/club', 'Мой клуб']);
   if (S.me?.role === 'admin') links.push(['#/club', 'Клуб'], ['#/admin', 'Админка']);
   const cur = location.hash || '#/';
+  const curSeg = cur.split('/')[1];
   $('#nav').innerHTML = links.map(([h, t]) => {
     const isLive = h === '#/draw' && isDrawLive;
-    const activeClass = cur.split('/')[1] === h.split('/')[1] && (h !== '#/' || cur === '#/' || cur === '#') ? 'on' : '';
+    const hSeg = h.split('/')[1];
+    const activeClass = ((curSeg === hSeg || (hSeg === 'leaders' && (curSeg === 'fair-play' || curSeg === 'peoples-rating'))) && (h !== '#/' || cur === '#/' || cur === '#')) ? 'on' : '';
     const liveStyle = isLive ? 'style="color:#fef08a;font-weight:700;background:rgba(239,68,68,0.25);border:1px solid rgba(239,68,68,0.5)"' : '';
     return `<a href="${h}" class="${activeClass}" ${liveStyle}>${t}</a>`;
   }).join('');
@@ -3259,7 +3260,7 @@ function route() {
     obs = new MutationObserver(() => cancelLoader());
     obs.observe(app, { childList: true });
   }
-  const R = { '': pgHome, undefined: pgHome, table: pgTable, fixtures: pgFixtures, tournaments: async (app, a) => (await ensureCamps()).renderPublicTournamentsPage(app, a, { api, act, e, fmtD, teamLogo, teamName, toast, getTeams: () => S.st?.teams || [] }), match: pgMatch, draw: pgDraw, leaders: (app, a) => pgLeaders(app, a), 'fair-play': (app) => pgLeaders(app, 'fairplay'), predictions: async (app) => (await ensureExt()).renderPredictionsPage(app), tv: async (app) => (await ensureMatchTv()).renderMatchTvPage(app), national: pgNational, stadiums: async (app, a) => (await ensureStadiums()).renderStadiumsPage(app, a), 'peoples-rating': async (app) => (await ensureStadiumAct()).renderPeoplesRatingPage(app), weather: (app, a, b) => { if (S.me?.role !== 'admin') { location.hash = '#/'; return pgHome(app); } return pgWeather(app, a, b); }, regulations: pgHome, club: pgClub, admin: pgAdmin, login: pgLogin, team: pgTeamStats };
+  const R = { '': pgHome, undefined: pgHome, table: pgTable, fixtures: pgFixtures, tournaments: async (app, a) => (await ensureCamps()).renderPublicTournamentsPage(app, a, { api, act, e, fmtD, teamLogo, teamName, toast, getTeams: () => S.st?.teams || [] }), match: pgMatch, draw: pgDraw, leaders: (app, a) => pgLeaders(app, a), 'fair-play': (app) => pgLeaders(app, 'fairplay'), predictions: async (app) => (await ensureExt()).renderPredictionsPage(app), tv: async (app) => (await ensureMatchTv()).renderMatchTvPage(app), national: pgNational, stadiums: async (app, a) => (await ensureStadiums()).renderStadiumsPage(app, a), 'peoples-rating': (app) => pgLeaders(app, 'peoples'), weather: (app, a, b) => { if (S.me?.role !== 'admin') { location.hash = '#/'; return pgHome(app); } return pgWeather(app, a, b); }, regulations: pgHome, club: pgClub, admin: pgAdmin, login: pgLogin, team: pgTeamStats };
   Promise.resolve((R[page] || pgHome)(app, a, b)).catch(x => {
     if (rSeq === ROUTE_SEQ && app && app.isConnected) {
       app.innerHTML = `<div class="panel warn">${e(x.message)}</div>`;
@@ -7406,13 +7407,14 @@ let LD = { comp: 'rpl', tab: 'ind', view: 'p', metric: 'g', sort: 'g', round: ''
 
 async function pgLeaders(app, reqTab) {
   const rSeq = ROUTE_SEQ;
-  if (reqTab && ['ind', 'round', 'month', 'season', 'fairplay'].includes(reqTab)) {
+  if (reqTab && ['ind', 'round', 'month', 'season', 'fairplay', 'peoples'].includes(reqTab)) {
     LD.tab = reqTab;
   }
   const currentCompObj = (S.st?.comps || []).find(c => c.id === LD.comp);
   const logoUrl = compLogo(LD.comp);
 
   let tabContent = '';
+  let stadiumActMod = null;
 
   if (LD.tab === 'ind') {
     const d = await api('/leaders?comp=' + LD.comp);
@@ -7579,6 +7581,9 @@ async function pgLeaders(app, reqTab) {
       showAllComps: LD.fpAll || isNonLeague,
       canToggleAll: !isNonLeague
     });
+  } else if (LD.tab === 'peoples') {
+    stadiumActMod = await ensureStadiumAct();
+    tabContent = `<div id="ld_peoples_host"><div class="panel"><div class="empty">Загрузка Народного рейтинга клубов…</div></div></div>`;
   }
 
   if (rSeq !== ROUTE_SEQ || !app.isConnected) return;
@@ -7588,11 +7593,11 @@ async function pgLeaders(app, reqTab) {
       <img src="${logoUrl}" alt="${e(currentCompObj?.name || 'Статистика')}" class="comp-banner-logo" onerror="this.style.display='none'"/>
       <div>
         <h1 class="comp-banner-title" style="margin:0">Статистика и награды</h1>
-        <div class="comp-banner-sub">Лидеры турнира, сборные туров и месяцев, рейтинг Фэйр-плэй и расширенная аналитика xG</div>
+        <div class="comp-banner-sub">Лидеры турнира, сборные туров и месяцев, рейтинг Фэйр-плэй, Народный рейтинг и расширенная аналитика xG</div>
       </div>
     </div>
   </div>
-  <div style="margin-bottom:16px;margin-top:14px;position:relative;display:inline-block" id="ld_comp_dd">
+  ${LD.tab === 'peoples' ? '<div style="margin-top:14px"></div>' : `<div style="margin-bottom:16px;margin-top:14px;position:relative;display:inline-block" id="ld_comp_dd">
     <button type="button" id="ld_comp_btn" style="display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:8px 14px;box-shadow:0 2px 8px rgba(16,38,28,.06);cursor:pointer;font-weight:700;font-size:15px;color:var(--ink);min-width:290px;justify-content:space-between">
       <span style="display:inline-flex;align-items:center;gap:10px">
         <img src="${logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain" onerror="this.style.display='none'"/>
@@ -7627,13 +7632,14 @@ async function pgLeaders(app, reqTab) {
           + renderGroup('Медиалига', media);
       })()}
     </div>
-  </div>
+  </div>`}
   <div class="tabs" style="margin-bottom:16px">
     <button data-ltab="ind" class="${LD.tab === 'ind' ? 'on' : ''}">📊 Лидеры статистики</button>
     <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
     <button data-ltab="month" class="${LD.tab === 'month' ? 'on' : ''}">🏆 Сборная месяца</button>
     <button data-ltab="season" class="${LD.tab === 'season' ? 'on' : ''}">🎖️ Итоги сезона</button>
     <button data-ltab="fairplay" class="${LD.tab === 'fairplay' ? 'on' : ''}">🌿 Фэйр-плей</button>
+    <button data-ltab="peoples" class="${LD.tab === 'peoples' ? 'on' : ''}">🔥 Народный рейтинг</button>
   </div>
   ${tabContent}`;
 
@@ -7659,6 +7665,13 @@ async function pgLeaders(app, reqTab) {
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LD.metric = b.dataset.m; pgLeaders(app); });
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { LD.sort = b.dataset.s; pgLeaders(app); });
   app.querySelectorAll('[data-fp-all-comps]').forEach(b => b.onclick = () => { LD.fpAll = !LD.fpAll; pgLeaders(app); });
+
+  if (LD.tab === 'peoples' && stadiumActMod) {
+    const peoplesHost = app.querySelector('#ld_peoples_host');
+    if (peoplesHost) {
+      await stadiumActMod.renderPeoplesRatingPanel(peoplesHost);
+    }
+  }
 }
 
 /* ───── регламент соревнований и переходов ───── */
@@ -9321,7 +9334,7 @@ async function pgClub(app) {
           : `<span class="tag" style="background:#f0fdf4;color:#166534;border-color:#86efac;font-weight:700" title="Клуб с владельцем: обязательны заявка, штаб, состав и выезд (иначе ТП 0:3)">👤 С владельцем (контроль обязательств)</span>`}
         ${c.team.city ? `<span class="tag">${e(c.team.city)}</span>` : ''}
         ${c.team.stadium ? `<button type="button" class="tag" data-open-stadium="${e(c.team.stadiumId || c.team.id)}" title="Открыть паспорт стадиона" style="cursor:pointer">🏟 ${e(c.team.stadium)}${c.team.stadiumInfo?.capacity ? ` · ${Number(c.team.stadiumInfo.capacity).toLocaleString('ru-RU')} м.` : ''}</button>` : ''}
-        ${c.fanRating ? (() => { const fr = c.fanRating; const bad = fr.trend === 'falling' || fr.trend === 'decaying'; const up = fr.trend === 'rising'; return `<a href="#/peoples-rating" class="tag" style="background:${bad ? '#fef2f2' : '#f0fdf4'};color:${bad ? '#991b1b' : '#166534'};border-color:${bad ? '#fca5a5' : '#86efac'};font-weight:700;text-decoration:none" title="Народный рейтинг клуба (${e(fr.trendLabel || 'ровно')})">🔥 Народный рейтинг: ${Number(fr.score ?? 35)}/100${bad ? ' ↓' : up ? ' ↑' : ''}</a>`; })() : ''}
+        ${c.fanRating ? (() => { const fr = c.fanRating; const bad = fr.trend === 'falling' || fr.trend === 'decaying'; const up = fr.trend === 'rising'; return `<a href="#/leaders/peoples" class="tag" style="background:${bad ? '#fef2f2' : '#f0fdf4'};color:${bad ? '#991b1b' : '#166534'};border-color:${bad ? '#fca5a5' : '#86efac'};font-weight:700;text-decoration:none" title="Народный рейтинг клуба (${e(fr.trendLabel || 'ровно')})">🔥 Народный рейтинг: ${Number(fr.score ?? 35)}/100${bad ? ' ↓' : up ? ' ↑' : ''}</a>`; })() : ''}
         <span class="tag" style="background:${(c.budget || 0) < 0 ? '#fee2e2' : '#fef3c7'};color:${(c.budget || 0) < 0 ? '#991b1b' : '#92400e'};font-weight:800">💰 Бюджет: ${e(c.formattedBudget || ((c.budget || 0) < 0 ? '-€' + Math.abs(Math.round(c.budget || 0)).toLocaleString('ru-RU') : '€' + Math.round(c.budget || 0).toLocaleString('ru-RU')))}</span>
       </div>
       <h1 style="margin:0">${e(c.team.name)}</h1>

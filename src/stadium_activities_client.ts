@@ -756,7 +756,7 @@ async function renderClubCommunityTab(
             <div style="font-size:11px;letter-spacing:.4px;color:#f0c419;font-weight:700">Работа с обществом вне поля</div>
             <h2 style="margin:4px 0 6px;color:#fff;font-size:20px;text-wrap:balance">${saEsc(hub.teamName)} · Общество и репутация клуба</h2>
             <div style="margin-top:11px;display:flex;gap:8px;flex-wrap:wrap">
-              <a href="#/peoples-rating" class="btn sm" style="background:#f0c419;color:#0d2f21;font-weight:800;text-decoration:none;white-space:nowrap">Таблица Народного рейтинга</a>
+              <a href="#/leaders/peoples" class="btn sm" style="background:#f0c419;color:#0d2f21;font-weight:800;text-decoration:none;white-space:nowrap">Таблица Народного рейтинга</a>
             </div>
           </div>
           <div class="sa-hero-kpis">

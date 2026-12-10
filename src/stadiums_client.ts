@@ -896,7 +896,7 @@ async function renderStadiumsPage(appEl: HTMLElement, stadiumIdParam?: string) {
   const { api, S } = app;
 
   if (stadiumIdParam === "peoples") {
-    location.hash = "#/peoples-rating";
+    location.hash = "#/leaders/peoples";
     return;
   }
 

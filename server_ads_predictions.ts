@@ -6329,7 +6329,7 @@ export function registerAdsAndPredictionsRoutes(app: Express, ctx: AdServerConte
           });
           if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
           const text = await resp.text();
-          if (text && text.length > 10000 && text.includes('Adsgram')) {
+          if (text && !text.trimStart().startsWith('<') && text.length > 10000 && text.includes('Adsgram')) {
             cachedAdsgramSdkJs = text;
             cachedAdsgramSdkAt = Date.now();
           }

@@ -17844,7 +17844,8 @@ async function pgAdmin(app) {
               comp: compVal,
               hint: hintVal,
               url: urlVal,
-              rawInput
+              rawInput,
+              rawText: rawTextInput
             });
             parsedData = r;
             checkedSet = new Set((r.players || []).map((_, i) => i));

@@ -36934,18 +36934,84 @@ function normalizeTransfermarktPos(rawPos: string): { pos: string; altPositions:
   return { pos: CANON_POSES.includes(code) ? code : "ЦП", altPositions: [] };
 }
 
-function normalizeBirthDateStr(raw: string): string {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-  const dmY = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
-  if (dmY) {
-    return `${dmY[3]}-${String(dmY[2]).padStart(2, "0")}-${String(dmY[1]).padStart(2, "0")}`;
+const TM_MONTH_MAP: Record<string, number> = {
+  // Russian (genitive, nominative, short)
+  "янв": 1, "январ": 1, "фев": 2, "феврал": 2, "мар": 3, "март": 3, "апр": 4, "апрел": 4,
+  "май": 5, "мая": 5, "мае": 5, "июн": 6, "июня": 6, "июне": 6, "июл": 7, "июля": 7, "июле": 7,
+  "авг": 8, "август": 8, "сен": 9, "сент": 9, "сентябр": 9, "окт": 10, "октябр": 10,
+  "ноя": 11, "нояб": 11, "ноябр": 11, "дек": 12, "декабр": 12,
+  // English
+  "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3, "apr": 4, "april": 4,
+  "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7, "aug": 8, "august": 8,
+  "sep": 9, "sept": 9, "september": 9, "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+  // German
+  "januar": 1, "jänner": 1, "februar": 2, "märz": 3, "maerz": 3, "mrz": 3, "juni": 6, "juli": 7,
+  "okt": 10, "oktober": 10, "dez": 12, "dezember": 12
+};
+
+function resolveTmMonth(rawMonth: string): number | null {
+  const k = String(rawMonth || "").toLowerCase().replace(/[.\s]+/g, "").trim();
+  if (!k) return null;
+  if (TM_MONTH_MAP[k]) return TM_MONTH_MAP[k];
+  for (const [prefix, num] of Object.entries(TM_MONTH_MAP)) {
+    if (k.startsWith(prefix) || prefix.startsWith(k)) {
+      if (k.length >= 3) return num;
+    }
   }
-  const slash = s.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}/i);
-  if (slash) {
-    const d = new Date(slash[0]);
-    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  return null;
+}
+
+function fmtIsoYmd(y: number, m: number, d: number): string {
+  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return "";
+  if (y < 1940 || y > 2035 || m < 1 || m > 12 || d < 1 || d > 31) return "";
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+function isPlausibleBirthDateStr(raw: string): boolean {
+  const m = String(raw || "").trim().match(/^(\d{4})(?:-(\d{2})-(\d{2}))?$/);
+  if (!m) return false;
+  const yr = Number(m[1]);
+  return yr >= 1965 && yr <= 2014;
+}
+
+function normalizeBirthDateStr(raw: string): string {
+  const s = decodeHtmlEntities(String(raw || "")).replace(/\u00A0/g, " ").trim();
+  if (!s) return "";
+  const isoM = s.match(/\b(\d{4})[-./](\d{1,2})[-./](\d{1,2})\b/);
+  if (isoM) {
+    const out = fmtIsoYmd(Number(isoM[1]), Number(isoM[2]), Number(isoM[3]));
+    if (out) return out;
+  }
+  const dmY = s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{4})\b/);
+  if (dmY) {
+    const out = fmtIsoYmd(Number(dmY[3]), Number(dmY[2]), Number(dmY[1]));
+    if (out) return out;
+  }
+  // Named month: "11 июня 1997 г.", "11 июн. 1997", "11. Juni 1997", "11 Jun 1997"
+  const dMonY = s.match(/\b(\d{1,2})\.?\s+([A-Za-zА-Яа-яЁёäöüÄÖÜß]+)\.?\s*,?\s*(\d{4})(?:\s*г\.?)?/i);
+  if (dMonY) {
+    const mon = resolveTmMonth(dMonY[2]);
+    if (mon) {
+      const out = fmtIsoYmd(Number(dMonY[3]), mon, Number(dMonY[1]));
+      if (out) return out;
+    }
+  }
+  // Named month: "Jun 11, 1997", "June 11, 1997", "июня 11, 1997"
+  const monDY = s.match(/\b([A-Za-zА-Яа-яЁёäöüÄÖÜß]+)\.?\s+(\d{1,2})\s*,?\s*(\d{4})\b/i);
+  if (monDY) {
+    const mon = resolveTmMonth(monDY[1]);
+    if (mon) {
+      const out = fmtIsoYmd(Number(monDY[3]), mon, Number(monDY[2]));
+      if (out) return out;
+    }
+  }
+  // 2-digit year: "11.06.97" or "11/06/97"
+  const dmShortY = s.match(/\b(\d{1,2})[./](\d{1,2})[./](\d{2})\b(?!\s*(?:млн|тыс|€|\$))/i);
+  if (dmShortY) {
+    const yy = Number(dmShortY[3]);
+    const fullY = yy >= 40 ? 1900 + yy : 2000 + yy;
+    const out = fmtIsoYmd(fullY, Number(dmShortY[2]), Number(dmShortY[1]));
+    if (out) return out;
   }
   const yr = s.match(/\b(19\d\d|20[0-2]\d)\b/);
   return yr ? yr[1] : "";
@@ -37403,7 +37469,7 @@ function parseTransfermarktHtmlSquad(html: string): {
   if (coachMatch) coachName = stripTagsText(coachMatch[1]);
 
   let itemTables = extractHtmlBalancedTablesByClass(html, /\bitems\b/i);
-  if (!itemTables.length && /hauptlink/i.test(html)) {
+  if (!itemTables.length && (/hauptlink/i.test(html) || /\/profil\/spieler\/\d+/i.test(html))) {
     itemTables = [html];
   }
   if (!itemTables.length) return { clubName, clubCountry, coachName, players: [] };
@@ -37423,10 +37489,26 @@ function parseTransfermarktHtmlSquad(html: string): {
     return found;
   };
 
+  const extractBirthDateFromTd = (tdHtml: string): string => {
+    const rawTxt = stripTagsText(tdHtml);
+    if (rawTxt && !/^(?:до|until|bis)\b/i.test(rawTxt) && !/€|\$|млн|тыс|\bсм\b|\bcm\b/i.test(rawTxt)) {
+      const cand = normalizeBirthDateStr(rawTxt);
+      if (cand && isPlausibleBirthDateStr(cand)) return cand;
+    }
+    const attrMatches = [...tdHtml.matchAll(/(?:title|data-original-title|datetime)=["']([^"']+)["']/gi)];
+    for (const am of attrMatches) {
+      const aTxt = decodeHtmlEntities(am[1] || "");
+      if (!aTxt || /^(?:до|until|bis)\b/i.test(aTxt)) continue;
+      const cand = normalizeBirthDateStr(aTxt);
+      if (cand && isPlausibleBirthDateStr(cand)) return cand;
+    }
+    return "";
+  };
+
   for (const tblHtml of itemTables) {
     const topRows = extractTopLevelTableRows(tblHtml);
     for (const rowHtml of topRows) {
-      if (!/hauptlink/i.test(rowHtml)) continue;
+      if (!/hauptlink|\/profil\/spieler\/\d+/i.test(rowHtml)) continue;
       // Ignore header rows
       if (/<th\b/i.test(rowHtml) && !/<td\b/i.test(rowHtml)) continue;
 
@@ -37434,7 +37516,7 @@ function parseTransfermarktHtmlSquad(html: string): {
       const numVal = numMatch ? parseInt(stripTagsText(numMatch[1]), 10) : NaN;
       const number = Number.isFinite(numVal) && numVal > 0 && numVal <= 99 ? numVal : null;
 
-      // Extract player name from the first hauptlink cell, stripping mobile duplicates & images
+      // Extract player name from the first hauptlink cell (or player profile anchor), stripping mobile duplicates & images
       let rawName = "";
       const hauptTdMatch = rowHtml.match(/<td[^>]*class=["'][^"']*hauptlink[^"']*["'][^>]*>([\s\S]*?)<\/td>/i);
       if (hauptTdMatch) {
@@ -37449,6 +37531,11 @@ function parseTransfermarktHtmlSquad(html: string): {
         } else {
           rawName = stripTagsText(cleanedTd);
         }
+      } else {
+        const profLinks = [...rowHtml.matchAll(/<a\b[^>]*href=["'][^"']*\/profil\/spieler\/\d+[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi)]
+          .map((am) => stripTagsText(am[1]))
+          .filter((t) => t && t.length >= 2);
+        if (profLinks.length) rawName = profLinks.sort((a, b) => b.length - a.length)[0];
       }
       const name = cleanTmPlayerName(rawName);
       if (!name || name.length < 2) continue;
@@ -37483,20 +37570,24 @@ function parseTransfermarktHtmlSquad(html: string): {
       let born = "";
       const zentCells = rowHtml.match(/<td[^>]*class=["'][^"']*zentriert[^"']*["'][^>]*>([\s\S]*?)<\/td>/gi) || [];
       for (const td of zentCells) {
-        const txt = stripTagsText(td);
-        if (/\d{1,2}\.\d{1,2}\.\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}/i.test(txt)) {
-          born = normalizeBirthDateStr(txt);
-          if (born) break;
+        const cand = extractBirthDateFromTd(td);
+        if (!cand) continue;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(cand)) {
+          born = cand;
+          break;
         }
+        if (!born) born = cand;
       }
-      if (!born) {
+      if (!born || !/^\d{4}-\d{2}-\d{2}$/.test(born)) {
         const allTds = rowHtml.match(/<td\b[^>]*>([\s\S]*?)<\/td>/gi) || [];
         for (const td of allTds) {
-          const txt = stripTagsText(td);
-          if (/\d{1,2}\.\d{1,2}\.\d{4}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2},\s+\d{4}/i.test(txt)) {
-            born = normalizeBirthDateStr(txt);
-            if (born) break;
+          const cand = extractBirthDateFromTd(td);
+          if (!cand) continue;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(cand)) {
+            born = cand;
+            break;
           }
+          if (!born) born = cand;
         }
       }
 
@@ -37558,17 +37649,52 @@ function isTmNoiseLine(raw: string): boolean {
   return false;
 }
 
-function parseTransfermarktPastedText(raw: string): {
+function parseTransfermarktPastedText(raw: string, fallbackPlainText?: string): {
   clubName: string;
   clubCountry: string;
   coachName: string;
   players: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }>;
 } {
   const text = String(raw || "").trim();
-  if (!text) return { clubName: "", clubCountry: "", coachName: "", players: [] };
-  if (/<table[^>]*\bitems\b|hauptlink|rn_nummer|flaggenrahmen|<tr\b[\s\S]*?<td\b/i.test(text)) {
+  const plainFallback = String(fallbackPlainText || "").trim();
+  if (!text && !plainFallback) return { clubName: "", clubCountry: "", coachName: "", players: [] };
+  if (/<table[^>]*\bitems\b|hauptlink|rn_nummer|flaggenrahmen|\/profil\/spieler\/\d+|<tr\b[\s\S]*?<td\b/i.test(text)) {
     const htmlParsed = parseTransfermarktHtmlSquad(text);
-    if (htmlParsed.players.length) return htmlParsed;
+    if (htmlParsed.players.length) {
+      if (plainFallback && plainFallback !== text) {
+        const textParsed = parseTransfermarktPastedText(plainFallback);
+        if (textParsed.players.length) {
+          if (!htmlParsed.clubCountry && textParsed.clubCountry) htmlParsed.clubCountry = textParsed.clubCountry;
+          for (const hp of htmlParsed.players) {
+            if (hp.born && hp.nation && hp.number !== null) continue;
+            const hpKey = norm(hp.name);
+            const hpSort = tmTokenSortKey(hp.name);
+            const hpInfo = tmInitialSurnameInfo(hp.name);
+            const matchTp = textParsed.players.find((tp) => {
+              const tpKey = norm(tp.name);
+              if (tpKey === hpKey) return true;
+              if (hpSort && tmTokenSortKey(tp.name) === hpSort) return true;
+              if (hpInfo && hpInfo.surname.length >= 3) {
+                const tpInfo = tmInitialSurnameInfo(tp.name);
+                if (tpInfo && tpInfo.surname === hpInfo.surname && tmFirstNamesCompatible(hp.name, tp.name, hpInfo.surname)) {
+                  return true;
+                }
+              }
+              return false;
+            });
+            if (matchTp) {
+              if (!hp.born && matchTp.born) hp.born = matchTp.born;
+              if (!hp.nation && matchTp.nation) hp.nation = matchTp.nation;
+              if (hp.number == null && matchTp.number != null) hp.number = matchTp.number;
+            }
+          }
+        }
+      }
+      return htmlParsed;
+    }
+    if (plainFallback && plainFallback !== text) {
+      return parseTransfermarktPastedText(plainFallback);
+    }
   }
 
   const outPlayers: Array<{ number: number | null; name: string; pos: string; altPositions: string[]; born: string; nation: string }> = [];
@@ -37604,9 +37730,9 @@ function parseTransfermarktPastedText(raw: string): {
           for (let ci = 0; ci < cols.length; ci++) {
             if (ci === posColIdx) continue;
             const colVal = cols[ci];
-            if (!born && ci > posColIdx) {
+            if (!born && !/^(?:до|until|bis)\b/i.test(colVal) && !/€|\$|млн|тыс/i.test(colVal)) {
               const b = normalizeBirthDateStr(colVal);
-              if (b) { born = b; continue; }
+              if (b && isPlausibleBirthDateStr(b)) { born = b; continue; }
             }
             if (!nation && colVal !== nameCand) {
               const cNat = isKnownCountryName(colVal);
@@ -37666,12 +37792,12 @@ function parseTransfermarktPastedText(raw: string): {
       if (!name) continue;
       let born = "";
       let nation = "";
-      for (let fwd = 1; fwd <= 6 && i + fwd < expandedTokens.length; fwd++) {
+      for (let fwd = 1; fwd <= 8 && i + fwd < expandedTokens.length; fwd++) {
         const nextTok = expandedTokens[i + fwd];
         if (isTmPositionText(nextTok)) break;
-        if (!born) {
+        if (!born && !/^(?:до|until|bis)\b/i.test(nextTok) && !/€|\$|млн|тыс/i.test(nextTok)) {
           const b = normalizeBirthDateStr(nextTok);
-          if (b) { born = b; continue; }
+          if (b && isPlausibleBirthDateStr(b)) { born = b; continue; }
         }
         if (!nation) {
           const cNat = isKnownCountryName(nextTok);
@@ -37697,7 +37823,8 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     const isU21Target = reqComp === "national_u21" || /\bu-?21\b|молод[её]ж/i.test(clubName);
 
     const rawInput = String(b.rawInput || "").trim();
-    const usedManualInput = rawInput.length > 0;
+    const rawText = String(b.rawText || "").trim();
+    const usedManualInput = rawInput.length > 0 || rawText.length > 0;
 
     if (!clubName && !rawUrl && !usedManualInput) {
       return fail(res, "Укажите название клуба/сборной, ссылку или вставьте HTML/текст с Transfermarkt");
@@ -37732,7 +37859,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
 
     // 0) Ручной ввод HTML или скопированной таблицы с Transfermarkt
     if (usedManualInput) {
-      const manual = parseTransfermarktPastedText(rawInput);
+      const manual = parseTransfermarktPastedText(rawInput || rawText, rawText);
       if (manual.players.length > 0) {
         source = "transfermarkt_html";
         sourceNote = "Ручной импорт из вставленного HTML / текста Transfermarkt";
@@ -37821,10 +37948,11 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     if (parsedPlayers.length >= 1 && hasLLM() && (source === "transfermarkt_html" || usedManualInput)) {
       const hasLatinNames = parsedPlayers.some((p) => /[a-zA-Z]{3,}/.test(String(p?.name || "")));
       const missingNations = parsedPlayers.filter((p) => !normalizeTmCountry(String(p?.nation || ""))).length;
-      const shouldEnrich = (!usedManualInput && (hasLatinNames || missingNations > 0)) || (usedManualInput && missingNations > 0);
+      const missingBorn = parsedPlayers.filter((p) => !normalizeBirthDateStr(String(p?.born || ""))).length;
+      const shouldEnrich = (!usedManualInput && (hasLatinNames || missingNations > 0 || missingBorn > 0)) || (usedManualInput && (missingNations > 0 || missingBorn > 0));
       if (shouldEnrich) {
         try {
-          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"players":[{"idx":1,"name":"Имя Фамилия по-русски","nation":"Основное гражданство игрока по-русски (страна, напр. Испания, Россия, Бразилия)","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков. Поле "nation" обязательно заполни для КАЖДОГО игрока.`;
+          const normSys = `Ты — футбольный редактор. Получив точный список из ${parsedPlayers.length} игроков, верни РОВНО ТЕ ЖЕ ${parsedPlayers.length} игроков в том же порядке JSON {"players":[{"idx":1,"name":"Имя Фамилия по-русски","born":"YYYY-MM-DD (реальная дата рождения игрока)","nation":"Основное гражданство игрока по-русски (страна, напр. Испания, Россия, Бразилия)","style":"кратко стиль 1 фраза","character":"характер кратко"}]} — БЕЗ добавления, удаления или дублирования игроков. Поля "born" и "nation" обязательно заполни для КАЖДОГО игрока.`;
           const listStr = parsedPlayers.map((p, idx) => `${idx + 1}. ${p.name} (${p.pos}${p.born ? `, ${p.born}` : ""}${p.nation ? `, ${p.nation}` : ""})`).join("\n");
           const trRes = await llmJSON(normSys, `Команда: ${clubInfo.name || clubName || "Не указана"}${hint ? ` (${hint})` : ""}\n${listStr}`, {
             task: "tm_squad_translate",
@@ -37847,9 +37975,13 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
               if (!tp) return p;
               const translatedName = cleanTmPlayerName(String(tp.name || ""));
               const nextNation = normalizeTmCountry(String(tp.nation || tp.nationality || tp.country || "")) || normalizeTmCountry(String(p.nation || ""));
+              const existingBorn = normalizeBirthDateStr(String(p.born || ""));
+              const trBornRaw = normalizeBirthDateStr(String(tp.born || tp.birthDate || tp.dob || tp.birthday || tp.dateOfBirth || ""));
+              const nextBorn = existingBorn || (isPlausibleBirthDateStr(trBornRaw) ? trBornRaw : "");
               return {
                 ...p,
                 name: (!usedManualInput && translatedName.length >= 2) ? translatedName : p.name,
+                born: nextBorn,
                 nation: nextNation,
                 style: String(tp.style || p.style || "").trim(),
                 character: String(tp.character || p.character || "").trim()
@@ -37865,7 +37997,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     // 2) Автоматический поиск с Google Search Grounding (Gemini), если прямой доступ к Transfermarkt заблокирован или URL не дал таблицу
     if (!usedManualInput && parsedPlayers.length < 5) {
       if (!hasLLM()) {
-        return fail(res, "Transfermarkt ограничил прямой запрос, а ключ нейросети не настроен. Вставьте HTML или скопированную таблицу с сайта вручную в окне импорта.");
+        return fail(res, "Transfermarkt ограничил прямой запрос сервера, а ключ нейросети не настроен. Вставьте HTML или скопированную таблицу с сайта вручную в окне импорта.");
       }
       const entityLabel = isNationalTarget ? "национальной сборной" : "футбольного клуба";
       const tmSys = `Ты — футбольный скаут-аналитик и парсер актуальных составов с Transfermarkt.
@@ -37875,7 +38007,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
 1) Включи ВСЕХ игроков из актуальной заявки целиком (не обрезай список до 11-18 человек — нужны все вратари, защитники, полузащитники и нападающие, обычно 23–40 игроков).
 2) Каждого игрока указывай СТРОГО ОДИН РАЗ — без повторов, дублей, сокращений или перевёрнутых имён (формат всегда «Имя Фамилия», без «Фамилия Имя» или повторения фамилии).
 3) Позиции СТРОГО из списка: ${POSES.join(", ")}. Все имена, страны, города и описания — на русском языке.
-4) ОБЯЗАТЕЛЬНО укажи поле "nation" (реальное гражданство игрока по-русски, например «Испания», «Бразилия», «Франция», «Россия») для КАЖДОГО игрока — не оставляй его пустым.
+4) ОБЯЗАТЕЛЬНО укажи поля "born" (точная дата рождения в формате "YYYY-MM-DD", например "1997-06-11") и "nation" (реальное гражданство игрока по-русски, например «Испания», «Бразилия», «Франция», «Россия») для КАЖДОГО игрока — НЕ оставляй их пустыми.
 Формат ответа:
 {
   "found": true,
@@ -37902,7 +38034,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
     }
   ]
 }`;
-      const tmUser = `Найди актуальную ПОЛНУЮ заявку с Transfermarkt (все игроки заявки, без пропусков и без дублирования имён) для ${entityLabel}: «${clubName || clubInfo.name}».${hint ? `\nДополнительные данные / турнир / страна: ${hint}.` : ""}${rawUrl ? `\nОриентир ссылки Transfermarkt: ${rawUrl}` : ""}\nУкажи точные игровые номера, даты рождения, гражданство (поле nation для каждого игрока!) и реальные позиции.`;
+      const tmUser = `Найди актуальную ПОЛНУЮ заявку с Transfermarkt (все игроки заявки, без пропусков и без дублирования имён) для ${entityLabel}: «${clubName || clubInfo.name}».${hint ? `\nДополнительные данные / турнир / страна: ${hint}.` : ""}${rawUrl ? `\nОриентир ссылки Transfermarkt: ${rawUrl}` : ""}\nУкажи точные игровые номера, даты рождения (поле born в формате YYYY-MM-DD для каждого игрока!), гражданство (поле nation для каждого игрока!) и реальные позиции.`;
       let aiRes: any = null;
       try {
         aiRes = await llmJSON(tmSys, tmUser, {
@@ -37946,7 +38078,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       const altPositions = normalizeAltPositions(raw?.altPositions?.length ? raw.altPositions : normP.altPositions, normP.pos);
       const numRaw = Number(raw?.number ?? raw?.num);
       const number = Number.isFinite(numRaw) && numRaw > 0 && numRaw <= 99 ? Math.round(numRaw) : null;
-      const born = normalizeBirthDateStr(String(raw?.born || ""));
+      const born = normalizeBirthDateStr(String(raw?.born || raw?.birthDate || raw?.dob || raw?.birthday || raw?.dateOfBirth || raw?.birth_date || ""));
       const rawNation = normalizeTmCountry(String(raw?.nation || raw?.nationality || raw?.country || raw?.citizenship || raw?.nat || ""));
       normalizedPreDedup.push({
         number,
@@ -37970,6 +38102,7 @@ app.post("/api/admin/transfermarkt/parse", admin, async (req, res) => {
       });
       return {
         ...pl,
+        born: pl.born || normalizeBirthDateStr(String(existing?.born || "")),
         nation: pl.nation || normalizeTmCountry(existing?.nation || ""),
         existsInDb: !!existing,
         existingTeam: existing?.teamId ? tn(existing.teamId) : (existing?.abroadClub || null)
@@ -45300,6 +45433,10 @@ async function startServer() {
     return res.status(404).send("// sw not found");
   });
 
+  app.use("/api", (_req, res) => {
+    return res.status(404).json({ error: "API route not found" });
+  });
+
   if (isProd) {
     if (fs3.existsSync(distDir)) {
       const distAssetsDir = path3.join(distDir, "assets");
@@ -45323,12 +45460,25 @@ async function startServer() {
       app.use(express.static(publicDir, { maxAge: "7d" }));
     }
     app.get("*", (req, res) => {
+      if (req.path.startsWith("/assets/") || /\.(?:js|mjs|cjs|ts|tsx|jsx|css|map|json|svg|png|jpe?g|gif|webp|ico|woff2?)$/i.test(req.path)) {
+        if (/\.(?:js|mjs|cjs|ts|tsx|jsx)$/i.test(req.path)) {
+          return res.status(404).type("application/javascript").send("// asset not found");
+        }
+        return res.status(404).send("Not Found");
+      }
       res.setHeader("Cache-Control", "no-cache");
       if (fs3.existsSync(distIndex)) return res.sendFile(distIndex);
       if (fs3.existsSync(publicIndex)) return res.sendFile(publicIndex);
       return res.status(404).send("Not Found");
     });
   } else {
+    app.use((req, res, next) => {
+      if (req.path.startsWith("/assets/") && !req.path.startsWith("/assets/aistudio/") && /\.(?:js|mjs|cjs|css|map)$/i.test(req.path)) {
+        if (req.path.endsWith(".css")) return res.status(404).type("text/css").send("/* not found */");
+        return res.status(404).type("application/javascript").send("// asset not found");
+      }
+      next();
+    });
     try {
       const { createServer: createViteServer } = await import("vite");
       const enableHmr = process.env.ENABLE_HMR === "true" && process.env.DISABLE_HMR !== "true";
@@ -45344,6 +45494,9 @@ async function startServer() {
     } catch {
       if (fs3.existsSync(publicDir)) app.use(express.static(publicDir));
       app.get("*", (req, res) => {
+        if (/\.(?:js|mjs|cjs|ts|tsx|jsx)$/i.test(req.path)) {
+          return res.status(404).type("application/javascript").send("// not found");
+        }
         if (fs3.existsSync(publicIndex)) return res.sendFile(publicIndex);
         return res.status(404).send("Not Found");
       });

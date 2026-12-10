@@ -1,5 +1,14 @@
 /* Стадионные активности (билеты, шоу, выезды) и Народный рейтинг (работа с обществом вне поля в будние дни) */
 
+type PeoplesRatingPanelOpts = {
+  embeddedInLeaders?: boolean;
+  comp?: string;
+  compTitle?: string;
+  showAllComps?: boolean;
+  canToggleAll?: boolean;
+  onToggleAllComps?: () => void;
+};
+
 declare global {
   interface Window {
     __RPL_STADIUM_ACT__?: {
@@ -16,7 +25,7 @@ declare global {
       ) => Promise<void>;
       renderMatchdaySummaryStrip: (matchData: any) => string;
       renderPeoplesRatingPage: (container: HTMLElement) => Promise<void>;
-      renderPeoplesRatingPanel: (container: HTMLElement) => Promise<void>;
+      renderPeoplesRatingPanel: (container: HTMLElement, opts?: PeoplesRatingPanelOpts) => Promise<void>;
       renderAdminSeasonTicketsPanel: (
         host: HTMLElement,
         opts?: { compact?: boolean; onEvaluated?: (res: any) => void }
@@ -3163,10 +3172,10 @@ function renderMatchdaySummaryStrip(matchData: any): string {
   `;
 }
 
-async function renderPeoplesRatingPanel(container: HTMLElement) {
+async function renderPeoplesRatingPanel(container: HTMLElement, opts?: PeoplesRatingPanelOpts) {
   if (!container || !container.isConnected) return;
   ensureStadiumActStyles();
-  const { api } = getAppBridge();
+  const { api, S } = getAppBridge();
   container.innerHTML = `<div class="panel"><div class="empty">Загрузка Народного рейтинга клубов…</div></div>`;
 
   let data: any;
@@ -3186,22 +3195,30 @@ async function renderPeoplesRatingPanel(container: HTMLElement) {
   }
   if (!container.isConnected) return;
 
+  const isEmbedded = !!opts?.embeddedInLeaders;
   const fullList: any[] = Array.isArray(data?.leaderboard) ? data.leaderboard : [];
-  const activeCount = fullList.filter((x) => (x.stats?.totalActions || 0) > 0).length;
+
+  const getActiveComp = () =>
+    isEmbedded ? (opts?.showAllComps ? "" : String(opts?.comp || "")) : PR_FILTER_COMP;
+
+  const getScopedList = () => {
+    const activeComp = getActiveComp();
+    return activeComp ? fullList.filter((r) => r.comp === activeComp) : fullList;
+  };
 
   const syncFilterButtons = () => {
-    container.querySelectorAll("[data-pr-comp]").forEach((btn) => {
-      const compId = (btn as HTMLElement).dataset.prComp || "";
-      btn.classList.toggle("alt", PR_FILTER_COMP !== compId);
-    });
     const activeBtn = container.querySelector("#pr_only_active");
-    if (activeBtn) activeBtn.classList.toggle("alt", !PR_ONLY_ACTIVE);
+    if (activeBtn) {
+      const scoped = getScopedList();
+      const cnt = scoped.filter((x) => (x.stats?.totalActions || 0) > 0).length;
+      activeBtn.classList.toggle("alt", !PR_ONLY_ACTIVE);
+      activeBtn.textContent = `С акциями (${cnt})`;
+    }
   };
 
   const drawTable = () => {
     const q = PR_SEARCH_Q.trim().toLowerCase();
-    const filtered = fullList.filter((r) => {
-      if (PR_FILTER_COMP && r.comp !== PR_FILTER_COMP) return false;
+    const filtered = getScopedList().filter((r) => {
       if (PR_ONLY_ACTIVE && !(r.stats?.totalActions > 0)) return false;
       if (
         q &&
@@ -3319,38 +3336,54 @@ async function renderPeoplesRatingPanel(container: HTMLElement) {
     });
   };
 
-  const comps = [
-    ["", "Все лиги"],
-    ["rpl", "РПЛ"],
-    ["fnl", "ФНЛ"],
-    ["2la_gold", "2Л-А Золото"],
-    ["2la_silver", "2Л-А Серебро"],
-    ["media", "Медиалига"],
-  ];
+  const scopedInit = getScopedList();
+  const activeCount = scopedInit.filter((x) => (x.stats?.totalActions || 0) > 0).length;
+  const leaderRow = scopedInit[0] || null;
+
+  const stateComps: any[] = Array.isArray(S?.st?.comps) ? S.st.comps.filter((c: any) => c && c.type === "league") : [];
+  const standaloneComps: [string, string][] = stateComps.length
+    ? [["", "Все лиги"], ...stateComps.map((c: any) => [String(c.id), String(c.name)] as [string, string])]
+    : [
+        ["", "Все лиги"],
+        ["rpl", "РПЛ"],
+        ["fnl", "Первая лига"],
+        ["2la_gold", "Вторая лига А · Золото"],
+        ["2la_silver", "Вторая лига А · Серебро"],
+        ["2lb_1", "Вторая лига Б · Группа 1 (Юг)"],
+        ["2lb_2", "Вторая лига Б · Группа 2 (Запад)"],
+        ["2lb_3", "Вторая лига Б · Группа 3 (Центр)"],
+        ["2lb_4", "Вторая лига Б · Группа 4 (Урал)"],
+        ["media", "Winline Медиалига"],
+        ["media_div2", "Второй дивизион (Медиалига)"],
+      ];
 
   container.innerHTML = `
     <div class="sa-wrap">
       <div class="sa-hero">
         <div style="flex:1;min-width:260px">
           <div style="font-size:11px;letter-spacing:.4px;color:#f0c419;font-weight:700">Активность вне поля и работа с обществом</div>
-          <h2 style="margin:4px 0 6px;color:#fff;text-wrap:balance">🔥 Народный рейтинг клубов</h2>
+          <h2 style="margin:4px 0 6px;color:#fff;text-wrap:balance">🔥 Народный рейтинг клубов${opts?.compTitle ? ` · ${saEsc(opts.compTitle)}` : ""}</h2>
           <div style="font-size:12.5px;color:#d6e8dc;max-width:700px;line-height:1.5">
             Отражает отношение болельщиков и жителей города к клубу за пределами футбольного поля: реальные дела, социальные инициативы, участие команды и живой отклик людей.
           </div>
         </div>
-        ${fullList[0] ? `
+        ${leaderRow ? `
           <div class="sa-kpi" style="min-width:205px">
             <div class="sa-kpi-l">Лидер Народного рейтинга</div>
-            <div class="sa-kpi-v" style="font-size:15px;color:#f0c419">${saEsc(fullList[0].teamName)}</div>
-            <div class="small sa-num" style="color:#d6e8dc">${fullList[0].score}/100 · событий: ${fullList[0].stats?.totalActions || 0}</div>
+            <div class="sa-kpi-v" style="font-size:15px;color:#f0c419">${saEsc(leaderRow.teamName)}</div>
+            <div class="small sa-num" style="color:#d6e8dc">${leaderRow.score}/100 · событий: ${leaderRow.stats?.totalActions || 0}</div>
           </div>
         ` : ""}
       </div>
 
       <div class="panel" style="padding:12px 14px">
         <div class="row sp" style="gap:10px;flex-wrap:wrap">
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            ${comps.map(([id, lbl]) => `<button type="button" class="btn sm ${PR_FILTER_COMP === id ? "" : "alt"}" data-pr-comp="${id}" style="white-space:nowrap">${lbl}</button>`).join("")}
+          <div class="row" style="gap:6px;flex-wrap:wrap;align-items:center">
+            ${isEmbedded
+              ? (opts?.canToggleAll !== false
+                  ? `<button type="button" class="btn sm ${opts?.showAllComps ? "" : "alt"}" id="pr_all_comps" style="white-space:nowrap">${opts?.showAllComps ? "✓ Все лиги" : "Показать все лиги"}</button>`
+                  : "")
+              : `<select id="pr_comp_select" style="width:auto;min-width:210px">${standaloneComps.map(([id, lbl]) => `<option value="${saEsc(id)}" ${PR_FILTER_COMP === id ? "selected" : ""}>${saEsc(lbl)}</option>`).join("")}</select>`}
             <button type="button" class="btn sm ${PR_ONLY_ACTIVE ? "" : "alt"}" id="pr_only_active" style="white-space:nowrap">С акциями (${activeCount})</button>
           </div>
           <input id="pr_search" value="${saEsc(PR_SEARCH_Q)}" placeholder="🔍 Поиск клуба или города…" style="min-width:210px">
@@ -3362,12 +3395,13 @@ async function renderPeoplesRatingPanel(container: HTMLElement) {
   `;
 
   drawTable();
-  container.querySelectorAll("[data-pr-comp]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      PR_FILTER_COMP = (btn as HTMLElement).dataset.prComp || "";
-      syncFilterButtons();
-      drawTable();
-    });
+  container.querySelector("#pr_all_comps")?.addEventListener("click", () => {
+    opts?.onToggleAllComps?.();
+  });
+  container.querySelector("#pr_comp_select")?.addEventListener("change", (ev: any) => {
+    PR_FILTER_COMP = String(ev.target.value || "");
+    syncFilterButtons();
+    drawTable();
   });
   container.querySelector("#pr_only_active")?.addEventListener("click", () => {
     PR_ONLY_ACTIVE = !PR_ONLY_ACTIVE;

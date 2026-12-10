@@ -7403,7 +7403,7 @@ function renderSoccerPitch11(players, coach, formation) {
 }
 
 /* ───── статистика и награды ───── */
-let LD = { comp: 'rpl', tab: 'ind', view: 'p', metric: 'g', sort: 'g', round: '', month: '', fpAll: false };
+let LD = { comp: 'rpl', tab: 'ind', view: 'p', metric: 'g', sort: 'g', round: '', month: '', fpAll: false, peoplesAll: false };
 
 async function pgLeaders(app, reqTab) {
   const rSeq = ROUTE_SEQ;
@@ -7597,7 +7597,7 @@ async function pgLeaders(app, reqTab) {
       </div>
     </div>
   </div>
-  ${LD.tab === 'peoples' ? '<div style="margin-top:14px"></div>' : `<div style="margin-bottom:16px;margin-top:14px;position:relative;display:inline-block" id="ld_comp_dd">
+  <div style="margin-bottom:16px;margin-top:14px;position:relative;display:inline-block" id="ld_comp_dd">
     <button type="button" id="ld_comp_btn" style="display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:8px 14px;box-shadow:0 2px 8px rgba(16,38,28,.06);cursor:pointer;font-weight:700;font-size:15px;color:var(--ink);min-width:290px;justify-content:space-between">
       <span style="display:inline-flex;align-items:center;gap:10px">
         <img src="${logoUrl}" alt="" style="width:22px;height:22px;object-fit:contain" onerror="this.style.display='none'"/>
@@ -7632,7 +7632,7 @@ async function pgLeaders(app, reqTab) {
           + renderGroup('Медиалига', media);
       })()}
     </div>
-  </div>`}
+  </div>
   <div class="tabs" style="margin-bottom:16px">
     <button data-ltab="ind" class="${LD.tab === 'ind' ? 'on' : ''}">📊 Лидеры статистики</button>
     <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
@@ -7654,6 +7654,8 @@ async function pgLeaders(app, reqTab) {
       LD.comp = b.dataset.ddComp;
       LD.round = '';
       LD.month = '';
+      LD.fpAll = false;
+      LD.peoplesAll = false;
       pgLeaders(app);
     });
     document.addEventListener('click', () => { if (ddMenu) ddMenu.style.display = 'none'; }, { once: true });
@@ -7669,7 +7671,16 @@ async function pgLeaders(app, reqTab) {
   if (LD.tab === 'peoples' && stadiumActMod) {
     const peoplesHost = app.querySelector('#ld_peoples_host');
     if (peoplesHost) {
-      await stadiumActMod.renderPeoplesRatingPanel(peoplesHost);
+      const isNonLeague = ['cup', 'media_cup', 'friendly_match'].includes(LD.comp);
+      const prShowAll = LD.peoplesAll || isNonLeague;
+      await stadiumActMod.renderPeoplesRatingPanel(peoplesHost, {
+        embeddedInLeaders: true,
+        comp: prShowAll ? '' : LD.comp,
+        compTitle: prShowAll ? 'Все лиги' : (currentCompObj?.name || LD.comp),
+        showAllComps: prShowAll,
+        canToggleAll: !isNonLeague,
+        onToggleAllComps: () => { LD.peoplesAll = !LD.peoplesAll; pgLeaders(app); }
+      });
     }
   }
 }

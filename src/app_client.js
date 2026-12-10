@@ -3830,9 +3830,9 @@ async function pgHome(app) {
 function renderCompTabs(curComp, prefix = 'table') {
   const groups = [
     { id: 'rpl', name: 'РПЛ', compId: 'rpl', logo: '/logos/leagues/rpl.svg' },
-    { id: 'supercup', name: 'Суперкубок', compId: 'supercup', logo: '/logos/leagues/supercup.svg' },
     { id: 'cup', name: 'Кубок России', compId: 'cup', logo: '/logos/leagues/cup.svg' },
     { id: 'fnl', name: 'Первая лига', compId: 'fnl', logo: '/logos/leagues/fnl.svg' },
+    { id: 'supercup', name: 'Суперкубок', compId: 'supercup', logo: '/logos/leagues/supercup.svg' },
     { id: '2la', name: 'Вторая лига «А»', compId: '2la_gold', logo: '/logos/leagues/2la.svg', children: [
       { id: '2la_gold', name: '🥇 Группа «Золото»' },
       { id: '2la_silver', name: '🥈 Группа «Серебро»' }
@@ -5114,10 +5114,10 @@ async function pgFixtures(app, comp = 'rpl', round) {
           <select id="cal_filter" style="width:auto;padding:5px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel);font-weight:600">
             <option value="all" ${activeFilter === 'all' ? 'selected' : ''}>Все турниры и события</option>
             <option value="rpl" ${activeFilter === 'rpl' ? 'selected' : ''}>РПЛ</option>
-            <option value="supercup" ${activeFilter === 'supercup' ? 'selected' : ''}>🏆 Суперкубок России</option>
             <option value="cup" ${activeFilter === 'cup' ? 'selected' : ''}>FONBET Кубок России</option>
-            <option value="media_cup" ${activeFilter === 'media_cup' ? 'selected' : ''}>Winline Кубок Лиги</option>
             <option value="fnl" ${activeFilter === 'fnl' ? 'selected' : ''}>Первая лига</option>
+            <option value="supercup" ${activeFilter === 'supercup' ? 'selected' : ''}>🏆 Суперкубок России</option>
+            <option value="media_cup" ${activeFilter === 'media_cup' ? 'selected' : ''}>Winline Кубок Лиги</option>
             <option value="friendly_match" ${activeFilter === 'friendly_match' ? 'selected' : ''}>🤝 Товарищеские матчи</option>
             <option value="national" ${activeFilter === 'national' ? 'selected' : ''}>Сборная России (паузы и матчи)</option>
             <option value="national_u21" ${activeFilter === 'national_u21' ? 'selected' : ''}>Сборная России U21 (до 21 года)</option>
@@ -5146,10 +5146,10 @@ async function pgFixtures(app, comp = 'rpl', round) {
 
       <div class="table-legend" style="margin-top:10px">
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#1b5c3f"></span> <b>РПЛ</b> (с пятницы без кубка на неделе)</span>
-        <span class="table-legend-item"><span class="table-legend-dot" style="background:#b91c1c"></span> <b>🏆 Суперкубок России</b></span>
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#d97706"></span> <b>FONBET Кубок России</b> (мидвики)</span>
-        <span class="table-legend-item"><span class="table-legend-dot" style="background:#7e22ce"></span> <b>Winline Кубок Лиги</b></span>
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#2563eb"></span> <b>Первая лига</b></span>
+        <span class="table-legend-item"><span class="table-legend-dot" style="background:#b91c1c"></span> <b>🏆 Суперкубок России</b></span>
+        <span class="table-legend-item"><span class="table-legend-dot" style="background:#7e22ce"></span> <b>Winline Кубок Лиги</b></span>
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#64748b"></span> <b>🤝 Товарищеские</b></span>
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#e11d48"></span> <b>🇷🇺 Сборные</b></span>
         <span class="table-legend-item"><span class="table-legend-dot" style="background:#0284c7"></span> <b>❄️ Зимний перерыв</b></span>

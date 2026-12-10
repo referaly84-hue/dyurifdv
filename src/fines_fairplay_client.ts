@@ -5,8 +5,21 @@ declare global {
     __RPL_FINES__?: {
       renderClubFinesTab: (cb: HTMLElement, clubData: any, onRefreshClub: () => void) => Promise<void>;
       renderAdminFinesTab: (ab: HTMLElement, ov: any, onRefreshAdmin: () => void) => Promise<void>;
+      renderPublicFairPlayHtml: (
+        data: any,
+        opts?: { myTeamId?: string; compTitle?: string; showAllComps?: boolean; canToggleAll?: boolean }
+      ) => string;
     };
   }
+}
+
+function escFinesFallback(s: any): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function ensureFinesStyles() {
@@ -94,7 +107,7 @@ function fpColor(score: number): string {
   return "#b91c1c";
 }
 
-function renderFairPlayTableHtml(standings: any[], e: (s: any) => string, myTeamId?: string): string {
+function renderFairPlayTableHtml(standings: any[], e: (s: any) => string, myTeamId?: string, showCompCol = false): string {
   if (!standings.length) return '<div class="empty">Данных по рейтингу Фэйр-плэй пока нет</div>';
   return `
     <div class="wrap">
@@ -103,6 +116,7 @@ function renderFairPlayTableHtml(standings: any[], e: (s: any) => string, myTeam
           <tr>
             <th>#</th>
             <th class="l">Клуб</th>
+            ${showCompCol ? '<th class="l">Лига</th>' : ""}
             <th>И</th>
             <th>Чистых игр</th>
             <th>ЖК</th>
@@ -121,11 +135,12 @@ function renderFairPlayTableHtml(standings: any[], e: (s: any) => string, myTeam
               <tr class="${isMe ? "kdk-row-me" : ""}">
                 <td style="font-weight:700">${r.rank}</td>
                 <td class="l">
-                  <div class="row" style="gap:8px;align-items:center">
+                  <div class="t-cell team-clickable" data-open-team-stats="${e(r.teamId)}" title="Посмотреть статистику команды и игроков" style="gap:8px;align-items:center">
                     ${r.teamLogo ? `<img class="t-logo sm" src="${e(r.teamLogo)}" alt=""/>` : ""}
                     <span><b>${e(r.teamName)}</b>${isMe ? ' <span class="small" style="color:var(--green);font-weight:700">(вы)</span>' : ""}</span>
                   </div>
                 </td>
+                ${showCompCol ? `<td class="l small muted">${e(r.compName || r.comp || "")}</td>` : ""}
                 <td>${r.played}</td>
                 <td style="color:#15803d;font-weight:600">${r.cleanMatches}</td>
                 <td>${r.yellowCards}</td>
@@ -141,6 +156,80 @@ function renderFairPlayTableHtml(standings: any[], e: (s: any) => string, myTeam
         </tbody>
       </table>
     </div>`;
+}
+
+function renderPublicFairPlayHtml(
+  data: any,
+  opts?: { myTeamId?: string; compTitle?: string; showAllComps?: boolean; canToggleAll?: boolean }
+): string {
+  ensureFinesStyles();
+  const app = window.__RPL_APP__;
+  const e = app?.e || escFinesFallback;
+  const standings: any[] = Array.isArray(data?.standings) ? data.standings : [];
+  const activeFines: any[] = (Array.isArray(data?.recentFines) ? data.recentFines : []).filter((f: any) => !f.revoked);
+  const leader = standings[0] || null;
+  const myRow = opts?.myTeamId ? standings.find((r: any) => r.teamId === opts.myTeamId) : null;
+
+  return `
+    <div class="kdk-wrap">
+      <div class="panel" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:800;font-size:15px;color:var(--deep)">🌿 Рейтинг Фэйр-плэй · ${e(opts?.compTitle || "Турнир")}</div>
+          <div class="small muted" style="margin-top:3px">
+            База 100 · +1.5 за чистый матч без карт и штрафов · −1 ЖК · −4 КК · взыскания КДК РФС
+          </div>
+        </div>
+        <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+          ${leader ? `<span class="tag" style="background:#f0fdf4;border-color:#86efac;color:#166534;font-weight:700">🏆 Лидер: ${e(leader.teamName)} (${leader.fairPlayScore})</span>` : ""}
+          ${myRow ? `<span class="tag" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700">Ваш клуб: #${myRow.rank} (${myRow.fairPlayScore})</span>` : ""}
+          ${opts?.canToggleAll !== false
+            ? `<button type="button" class="btn sm ${opts?.showAllComps ? "" : "alt"}" data-fp-all-comps="1">${opts?.showAllComps ? "✓ Все лиги" : "Показать все лиги"}</button>`
+            : ""}
+        </div>
+      </div>
+
+      <div class="panel">
+        ${renderFairPlayTableHtml(standings, e, opts?.myTeamId, !!opts?.showAllComps)}
+      </div>
+
+      ${activeFines.length ? `
+        <div class="panel">
+          <div class="row sp" style="margin-bottom:10px;flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0">⚖️ Недавние постановления КДК (${activeFines.length})</h3>
+            <span class="small muted">Дисциплинарные санкции, повлиявшие на рейтинг Фэйр-плэй</span>
+          </div>
+          <div class="wrap">
+            <table style="font-size:12.5px;font-variant-numeric:tabular-nums">
+              <thead>
+                <tr>
+                  <th class="l">Дата</th>
+                  <th class="l">Клуб</th>
+                  <th class="l">Нарушение</th>
+                  <th>Штраф</th>
+                  <th>ФП</th>
+                  <th class="l">Формулировка</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${activeFines.slice(0, 15).map((fn: any) => `
+                  <tr>
+                    <td class="l small muted" style="white-space:nowrap">${e(fmtDateKdk(fn.issuedAt))}</td>
+                    <td class="l">
+                      <span class="team-clickable" data-open-team-stats="${e(fn.teamId)}" style="font-weight:700">${e(fn.teamName)}</span>
+                    </td>
+                    <td class="l">${e(fn.categoryLabel)}${fn.article ? `<div class="small muted">${e(fn.article)}</div>` : ""}</td>
+                    <td style="font-weight:800;color:#b91c1c">${fmtEurKdk(fn.amount)}</td>
+                    <td style="font-weight:700;color:#b45309">${fn.fairPlayPenalty ? `−${fn.fairPlayPenalty}` : "0"}</td>
+                    <td class="l small">${e(fn.reason)}${fn.matchLabel ? ` <span class="muted">(${e(fn.matchLabel)})</span>` : ""}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ` : ""}
+    </div>
+  `;
 }
 
 async function renderClubFinesTab(cb: HTMLElement, _clubData: any, _onRefreshClub: () => void) {
@@ -473,4 +562,5 @@ async function renderAdminFinesTab(ab: HTMLElement, ov: any, onRefreshAdmin: () 
 window.__RPL_FINES__ = {
   renderClubFinesTab,
   renderAdminFinesTab,
+  renderPublicFairPlayHtml,
 };

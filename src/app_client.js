@@ -3140,7 +3140,8 @@ function drawChrome() {
     ['#/predictions', 'Прогноз на тур'],
     ['#/tv', 'ТВ'],
     ['#/national', 'Сборная'],
-    ['#/stadiums', 'Стадионы']
+    ['#/stadiums', 'Стадионы'],
+    ['#/peoples-rating', 'Народный рейтинг']
   );
   if (S.me?.role === 'admin') links.push(['#/weather', '🌤️ Погода']);
   if (S.me?.role === 'club') links.push(['#/club', 'Мой клуб']);
@@ -3241,18 +3242,30 @@ function route() {
   const [, page, a, b] = (location.hash || '#/').split('/');
   const app = $('#app');
   scrollTo(0, 0);
+  let loaderCancelled = false;
+  let obs = null;
   const loadingTimer = setTimeout(() => {
-    if (rSeq === ROUTE_SEQ && app && app.isConnected) {
+    if (!loaderCancelled && rSeq === ROUTE_SEQ && app && app.isConnected) {
       app.innerHTML = '<div class="panel"><div class="empty">Загрузка…</div></div>';
     }
   }, 90);
-  const R = { '': pgHome, undefined: pgHome, table: pgTable, fixtures: pgFixtures, tournaments: async (app, a) => (await ensureCamps()).renderPublicTournamentsPage(app, a, { api, act, e, fmtD, teamLogo, teamName, toast, getTeams: () => S.st?.teams || [] }), match: pgMatch, draw: pgDraw, leaders: pgLeaders, predictions: async (app) => (await ensureExt()).renderPredictionsPage(app), tv: async (app) => (await ensureMatchTv()).renderMatchTvPage(app), national: pgNational, stadiums: async (app, a) => (await ensureStadiums()).renderStadiumsPage(app, a), 'peoples-rating': async (app) => (await ensureStadiumAct()).renderPeoplesRatingPage(app), weather: (app, a, b) => { if (S.me?.role !== 'admin') { location.hash = '#/'; return pgHome(app); } return pgWeather(app, a, b); }, regulations: pgHome, club: pgClub, admin: pgAdmin, login: pgLogin, team: pgTeamStats };
+  const cancelLoader = () => {
+    if (loaderCancelled) return;
+    loaderCancelled = true;
+    clearTimeout(loadingTimer);
+    if (obs) obs.disconnect();
+  };
+  if (app && typeof MutationObserver !== 'undefined') {
+    obs = new MutationObserver(() => cancelLoader());
+    obs.observe(app, { childList: true });
+  }
+  const R = { '': pgHome, undefined: pgHome, table: pgTable, fixtures: pgFixtures, tournaments: async (app, a) => (await ensureCamps()).renderPublicTournamentsPage(app, a, { api, act, e, fmtD, teamLogo, teamName, toast, getTeams: () => S.st?.teams || [] }), match: pgMatch, draw: pgDraw, leaders: (app, a) => pgLeaders(app, a), 'fair-play': (app) => pgLeaders(app, 'fairplay'), predictions: async (app) => (await ensureExt()).renderPredictionsPage(app), tv: async (app) => (await ensureMatchTv()).renderMatchTvPage(app), national: pgNational, stadiums: async (app, a) => (await ensureStadiums()).renderStadiumsPage(app, a), 'peoples-rating': async (app) => (await ensureStadiumAct()).renderPeoplesRatingPage(app), weather: (app, a, b) => { if (S.me?.role !== 'admin') { location.hash = '#/'; return pgHome(app); } return pgWeather(app, a, b); }, regulations: pgHome, club: pgClub, admin: pgAdmin, login: pgLogin, team: pgTeamStats };
   Promise.resolve((R[page] || pgHome)(app, a, b)).catch(x => {
     if (rSeq === ROUTE_SEQ && app && app.isConnected) {
       app.innerHTML = `<div class="panel warn">${e(x.message)}</div>`;
     }
   }).finally(() => {
-    clearTimeout(loadingTimer);
+    cancelLoader();
   });
 }
 
@@ -7389,10 +7402,13 @@ function renderSoccerPitch11(players, coach, formation) {
 }
 
 /* ───── статистика и награды ───── */
-let LD = { comp: 'rpl', tab: 'ind', view: 'p', metric: 'g', sort: 'g', round: '', month: '' };
+let LD = { comp: 'rpl', tab: 'ind', view: 'p', metric: 'g', sort: 'g', round: '', month: '', fpAll: false };
 
-async function pgLeaders(app) {
+async function pgLeaders(app, reqTab) {
   const rSeq = ROUTE_SEQ;
+  if (reqTab && ['ind', 'round', 'month', 'season', 'fairplay'].includes(reqTab)) {
+    LD.tab = reqTab;
+  }
   const currentCompObj = (S.st?.comps || []).find(c => c.id === LD.comp);
   const logoUrl = compLogo(LD.comp);
 
@@ -7550,6 +7566,19 @@ async function pgLeaders(app) {
     </div>
     <h3 style="margin:20px 0 10px">Сборная сезона (11 лучших игроков турнира · схема ${e(sData.teamOfSeason?.formation || '4-3-3')})</h3>
     ${renderSoccerPitch11(sData.teamOfSeason?.starters || [], cs, sData.teamOfSeason?.formation)}`;
+  } else if (LD.tab === 'fairplay') {
+    const isNonLeague = ['cup', 'media_cup', 'friendly_match'].includes(LD.comp);
+    const fpComp = (LD.fpAll || isNonLeague) ? 'all' : LD.comp;
+    const [fpData, finesMod] = await Promise.all([
+      api('/fines/fair-play?comp=' + encodeURIComponent(fpComp)),
+      ensureFines()
+    ]);
+    tabContent = finesMod.renderPublicFairPlayHtml(fpData, {
+      myTeamId: S.me?.teamId || '',
+      compTitle: fpComp === 'all' ? 'Все лиги' : (currentCompObj?.name || LD.comp),
+      showAllComps: LD.fpAll || isNonLeague,
+      canToggleAll: !isNonLeague
+    });
   }
 
   if (rSeq !== ROUTE_SEQ || !app.isConnected) return;
@@ -7559,7 +7588,7 @@ async function pgLeaders(app) {
       <img src="${logoUrl}" alt="${e(currentCompObj?.name || 'Статистика')}" class="comp-banner-logo" onerror="this.style.display='none'"/>
       <div>
         <h1 class="comp-banner-title" style="margin:0">Статистика и награды</h1>
-        <div class="comp-banner-sub">Лидеры турнира, сборные туров и месяцев, расширенная аналитика xG</div>
+        <div class="comp-banner-sub">Лидеры турнира, сборные туров и месяцев, рейтинг Фэйр-плэй и расширенная аналитика xG</div>
       </div>
     </div>
   </div>
@@ -7604,6 +7633,7 @@ async function pgLeaders(app) {
     <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
     <button data-ltab="month" class="${LD.tab === 'month' ? 'on' : ''}">🏆 Сборная месяца</button>
     <button data-ltab="season" class="${LD.tab === 'season' ? 'on' : ''}">🎖️ Итоги сезона</button>
+    <button data-ltab="fairplay" class="${LD.tab === 'fairplay' ? 'on' : ''}">🌿 Фэйр-плей</button>
   </div>
   ${tabContent}`;
 
@@ -7628,6 +7658,7 @@ async function pgLeaders(app) {
   app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { LD.view = b.dataset.v; pgLeaders(app); });
   app.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { LD.metric = b.dataset.m; pgLeaders(app); });
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { LD.sort = b.dataset.s; pgLeaders(app); });
+  app.querySelectorAll('[data-fp-all-comps]').forEach(b => b.onclick = () => { LD.fpAll = !LD.fpAll; pgLeaders(app); });
 }
 
 /* ───── регламент соревнований и переходов ───── */

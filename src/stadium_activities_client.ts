@@ -3164,20 +3164,39 @@ function renderMatchdaySummaryStrip(matchData: any): string {
 }
 
 async function renderPeoplesRatingPanel(container: HTMLElement) {
+  if (!container || !container.isConnected) return;
   ensureStadiumActStyles();
   const { api } = getAppBridge();
   container.innerHTML = `<div class="panel"><div class="empty">Загрузка Народного рейтинга клубов…</div></div>`;
 
   let data: any;
   try {
-    data = await api("/stadium/peoples-rating");
+    if (typeof api === "function") {
+      data = await api("/stadium/peoples-rating");
+    } else {
+      const resp = await fetch("/api/stadium/peoples-rating");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      data = await resp.json();
+    }
   } catch (err: any) {
-    container.innerHTML = `<div class="panel warn">Не удалось загрузить рейтинг: ${saEsc(err?.message || err)}</div>`;
+    if (container.isConnected) {
+      container.innerHTML = `<div class="panel warn">Не удалось загрузить рейтинг: ${saEsc(err?.message || err)}</div>`;
+    }
     return;
   }
+  if (!container.isConnected) return;
 
-  const fullList: any[] = data?.leaderboard || [];
+  const fullList: any[] = Array.isArray(data?.leaderboard) ? data.leaderboard : [];
   const activeCount = fullList.filter((x) => (x.stats?.totalActions || 0) > 0).length;
+
+  const syncFilterButtons = () => {
+    container.querySelectorAll("[data-pr-comp]").forEach((btn) => {
+      const compId = (btn as HTMLElement).dataset.prComp || "";
+      btn.classList.toggle("alt", PR_FILTER_COMP !== compId);
+    });
+    const activeBtn = container.querySelector("#pr_only_active");
+    if (activeBtn) activeBtn.classList.toggle("alt", !PR_ONLY_ACTIVE);
+  };
 
   const drawTable = () => {
     const q = PR_SEARCH_Q.trim().toLowerCase();
@@ -3346,12 +3365,14 @@ async function renderPeoplesRatingPanel(container: HTMLElement) {
   container.querySelectorAll("[data-pr-comp]").forEach((btn) => {
     btn.addEventListener("click", () => {
       PR_FILTER_COMP = (btn as HTMLElement).dataset.prComp || "";
-      renderPeoplesRatingPanel(container);
+      syncFilterButtons();
+      drawTable();
     });
   });
   container.querySelector("#pr_only_active")?.addEventListener("click", () => {
     PR_ONLY_ACTIVE = !PR_ONLY_ACTIVE;
-    renderPeoplesRatingPanel(container);
+    syncFilterButtons();
+    drawTable();
   });
   container.querySelector("#pr_search")?.addEventListener("input", (ev: any) => {
     PR_SEARCH_Q = ev.target.value;

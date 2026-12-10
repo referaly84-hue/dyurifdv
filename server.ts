@@ -15271,11 +15271,87 @@ function agg() {
 }
 var _natStatsMemo: { key: string; map: Map<string, any> } | null = null;
 var _motRoundMemo: { key: string; at: number; map: Map<string, { winnerId: string | null; reasonById: Map<string, string> }> } | null = null;
+type TorCompStats = {
+  countsByPid: Record<string, { pid: string; n: string; pos: string; t: string; team: string; teamLogo: string; tor: number; rounds: string[] }>;
+  leaders: Array<{ pid: string; n: string; pos: string; t: string; team: string; teamLogo: string; tor: number; min: number; g: number; a: number; rounds: string[] }>;
+};
+var _torCountsMemo: { season: string; byComp: Map<string, TorCompStats> } | null = null;
+async function getTeamOfRoundStatsForComp(comp: string): Promise<TorCompStats> {
+  const curS = S();
+  if (!_torCountsMemo || _torCountsMemo.season !== curS) {
+    _torCountsMemo = { season: curS, byComp: /* @__PURE__ */ new Map() };
+  }
+  const cached = _torCountsMemo.byComp.get(comp);
+  if (cached) return cached;
+
+  const compFx = seasonFx()
+    .filter((f: any) => f.comp === comp && f.status === "done" && !f.tech)
+    .sort((a: any, b: any) => (Number(a.round) || 0) - (Number(b.round) || 0) || String(a.date || "").localeCompare(String(b.date || "")));
+
+  const countsByPid: Record<string, { pid: string; n: string; pos: string; t: string; team: string; teamLogo: string; tor: number; rounds: string[] }> = {};
+  if (!compFx.length) {
+    const emptyRes: TorCompStats = { countsByPid, leaders: [] };
+    _torCountsMemo.byComp.set(comp, emptyRes);
+    return emptyRes;
+  }
+
+  await ensureMatches(compFx.map((f: any) => f.id));
+  const matchesMap: Record<string, any> = {};
+  for (const f of compFx) {
+    const m = getMatch(f.id);
+    if (m) matchesMap[f.id] = m;
+  }
+  const teamsMap = Object.fromEntries(db.teams.map((t: any) => [t.id, pubTeam(t, false)]));
+  const rounds = [...new Set(compFx.map((f: any) => roundLabel(f)))];
+
+  for (const rLabel of rounds) {
+    const tor = buildTeamOfRound(rLabel, comp, compFx, matchesMap, teamsMap);
+    for (const p of (tor?.starters || [])) {
+      const pid = String(p.pid || p.playerId || "");
+      if (!pid) continue;
+      if (!countsByPid[pid]) {
+        countsByPid[pid] = {
+          pid,
+          n: p.n || p.name || "Игрок",
+          pos: p.pos || "",
+          t: p.teamId || "",
+          team: p.team || tn(p.teamId),
+          teamLogo: p.teamLogo || teamLogo(p.teamId),
+          tor: 0,
+          rounds: []
+        };
+      }
+      countsByPid[pid].tor += 1;
+      countsByPid[pid].rounds.push(rLabel);
+      if (p.team) countsByPid[pid].team = p.team;
+      if (p.teamLogo) countsByPid[pid].teamLogo = p.teamLogo;
+      if (p.teamId) countsByPid[pid].t = p.teamId;
+    }
+  }
+
+  const A = agg();
+  const leaders = Object.values(countsByPid)
+    .map((x) => {
+      const pAgg = A.P[comp + "|" + x.pid] || {};
+      return {
+        ...x,
+        min: Number(pAgg.min || 0),
+        g: Number(pAgg.g || 0),
+        a: Number(pAgg.a || 0)
+      };
+    })
+    .sort((a, b) => b.tor - a.tor || (b.g + b.a) - (a.g + a.a) || b.min - a.min);
+
+  const res: TorCompStats = { countsByPid, leaders };
+  _torCountsMemo.byComp.set(comp, res);
+  return res;
+}
 var invalidateAgg = () => {
   aggCache = null;
   _natStatsMemo = null;
   _motRoundMemo = null;
   _commStandingsMemo = null;
+  _torCountsMemo = null;
 };
 function getEnvGeminiKeys() {
   const raw = [];
@@ -30601,11 +30677,27 @@ app.get("/api/awards/round", async (req, res) => {
   }
   const teamsMap = Object.fromEntries(db.teams.map((t) => [t.id, pubTeam(t, isAdmin)]));
   const teamOfRound = buildTeamOfRound(requestedRound, comp, compFx, matchesMap, teamsMap);
+  const torStats = await getTeamOfRoundStatsForComp(comp);
+  if (Array.isArray(teamOfRound?.starters)) {
+    teamOfRound.starters = teamOfRound.starters.map((p: any) => ({
+      ...p,
+      torCount: torStats.countsByPid[String(p.pid || p.playerId || "")]?.tor || 0
+    }));
+    teamOfRound.players = teamOfRound.starters;
+  }
+  if (teamOfRound?.bestPlayer) {
+    const bpPid = String(teamOfRound.bestPlayer.pid || teamOfRound.bestPlayer.playerId || "");
+    teamOfRound.bestPlayer = {
+      ...teamOfRound.bestPlayer,
+      torCount: torStats.countsByPid[bpPid]?.tor || 0
+    };
+  }
   res.json({
     comp,
     availableRounds: rounds,
     selectedRound: requestedRound,
-    teamOfRound
+    teamOfRound,
+    topAppearanceLeaders: torStats.leaders.slice(0, 25)
   });
 });
 app.get("/api/awards/month", async (req, res) => {
@@ -30861,16 +30953,18 @@ app.get("/api/live/:id", async (req, res) => {
     l.clients.delete(res);
   });
 });
-app.get("/api/leaders", (req, res) => {
+app.get("/api/leaders", async (req, res) => {
   const comp = String(req.query.comp || "rpl");
   const A = agg();
+  const torStats = await getTeamOfRoundStatsForComp(comp);
   const P = Object.values(A.P).filter((x) => x.comp === comp).map((x) => {
     const pPos = player(x.pid)?.pos || x.pos || "";
     return {
       ...x,
       pos: pPos,
-      sv: pPos === "\u0412\u0420" ? (x.sv || 0) : 0,
-      cs: pPos === "\u0412\u0420" ? (x.cs || 0) : 0,
+      sv: pPos === "ВР" ? (x.sv || 0) : 0,
+      cs: pPos === "ВР" ? (x.cs || 0) : 0,
+      tor: torStats.countsByPid[x.pid]?.tor || 0,
       team: tn(x.t),
       teamLogo: teamLogo(x.t),
       xg: +x.xg.toFixed(2)
@@ -31309,6 +31403,14 @@ app.get("/api/player/:id/stats", async (req, res) => {
     totals.avgRating = Number(db.scoutWatchlist[pid].avgRating);
   }
   const byComp = Array.from(byCompMap.values()).map(finalizeBucket).sort((a, b) => b.games - a.games || b.minutes - a.minutes);
+  let totalTorCount = 0;
+  for (const cItem of byComp) {
+    const torStats = await getTeamOfRoundStatsForComp(cItem.comp);
+    const cnt = torStats.countsByPid[pid]?.tor || 0;
+    cItem.torCount = cnt;
+    totalTorCount += cnt;
+  }
+  totals.torCount = totalTorCount;
 
   const pub = pubPlayer(p, curTeamObj?.comp || "rpl", req.me?.role === "admin");
   const playerMood = p.teamId ? computePlayerMood(getMoraleCtx(), p) : null;

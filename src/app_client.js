@@ -832,6 +832,7 @@ function openPlayerDetailsModal(playerId) {
           mkStatBox('Сейвы', t.saves || 0, t.games > 0 ? `${(Number(t.saves || 0) / t.games).toFixed(1)} за игру` : ''),
           mkStatBox('Пропущено', t.conceded || 0, gaPerMatch),
           mkStatBox('Ср. оценка', avgRatStr, '', !!t.avgRating),
+          mkStatBox('Сборная тура', t.torCount || 0, (t.torCount || 0) > 0 ? 'попаданий в сезоне' : '', (t.torCount || 0) > 0),
           mkStatBox('ЖК / КК', `${t.yc || 0} / ${t.rc || 0}`)
         ].join('');
       } else if (grp === 'def') {
@@ -843,6 +844,7 @@ function openPlayerDetailsModal(playerId) {
           mkStatBox('Голы / Пас', `${t.goals || 0} / ${t.assists || 0}`, `Г+П: ${t.ga || 0}`),
           mkStatBox('Фолы (с/н)', `${t.foulsCommitted || 0} / ${t.foulsDrawn || 0}`, 'соверш. / на нём'),
           mkStatBox('Ср. оценка', avgRatStr, '', !!t.avgRating),
+          mkStatBox('Сборная тура', t.torCount || 0, (t.torCount || 0) > 0 ? 'попаданий в сезоне' : '', (t.torCount || 0) > 0),
           mkStatBox('ЖК / КК', `${t.yc || 0} / ${t.rc || 0}`)
         ].join('');
       } else if (grp === 'fwd') {
@@ -855,6 +857,7 @@ function openPlayerDetailsModal(playerId) {
           mkStatBox('Удары', t.shots || 0, `xG: ${Number(t.xg || 0).toFixed(2)}`),
           mkStatBox('Отборы', t.tackles || 0),
           mkStatBox('Ср. оценка', avgRatStr, '', !!t.avgRating),
+          mkStatBox('Сборная тура', t.torCount || 0, (t.torCount || 0) > 0 ? 'попаданий в сезоне' : '', (t.torCount || 0) > 0),
           mkStatBox('ЖК / КК', `${t.yc || 0} / ${t.rc || 0}`)
         ].join('');
       } else {
@@ -867,6 +870,7 @@ function openPlayerDetailsModal(playerId) {
           mkStatBox('Отборы', t.tackles || 0),
           mkStatBox('Удары / xG', `${t.shots || 0} / ${Number(t.xg || 0).toFixed(2)}`),
           mkStatBox('Ср. оценка', avgRatStr, '', !!t.avgRating),
+          mkStatBox('Сборная тура', t.torCount || 0, (t.torCount || 0) > 0 ? 'попаданий в сезоне' : '', (t.torCount || 0) > 0),
           mkStatBox('ЖК / КК', `${t.yc || 0} / ${t.rc || 0}`)
         ].join('');
       }
@@ -886,6 +890,7 @@ function openPlayerDetailsModal(playerId) {
                     : (grp === 'def'
                       ? '<th>Отб.</th><th>Сух.</th><th>Г</th><th>П</th>'
                       : '<th>Г</th><th>П</th><th>Уд.</th><th>xG</th><th>Отб.</th>')}
+                  <th>Сб.т.</th>
                   <th>ЖК/КК</th>
                   <th>Оц.</th>
                 </tr>
@@ -900,6 +905,7 @@ function openPlayerDetailsModal(playerId) {
                     : (grp === 'def'
                       ? `<td><b>${c.tackles || 0}</b></td><td>${c.cleanSheets || 0}</td><td>${c.goals || 0}</td><td>${c.assists || 0}</td>`
                       : `<td><b>${c.goals || 0}</b></td><td><b>${c.assists || 0}</b></td><td>${c.shots || 0}</td><td>${Number(c.xg || 0).toFixed(2)}</td><td>${c.tackles || 0}</td>`)}
+                  <td>${c.torCount ? `<b>⭐ ${c.torCount}</b>` : '0'}</td>
                   <td>${c.yc || 0}${c.rc ? ' / ' + c.rc : ''}</td>
                   <td>${c.avgRating ? `<span class="tag sm" style="background:#f0fdf4;color:#15803d;border-color:#86efac">★ ${Number(c.avgRating).toFixed(2)}</span>` : '—'}</td>
                 </tr>`).join('')}
@@ -7360,6 +7366,7 @@ function renderSoccerPitch11(players, coach, formation) {
     const rat = p.rating ? (+p.rating).toFixed(1) : (p.avgRating ? (+p.avgRating).toFixed(1) : '7.5');
     const statText = p.stat || (p.g ? `${p.g}Г ${p.a || 0}П` : (p.sv ? `${p.sv} сейвов` : (p.tk ? `${p.tk} отб.` : '')));
     const dispPos = p.slotPos && p.pos && String(p.slotPos).toUpperCase() !== String(p.pos).toUpperCase() ? `${p.slotPos} (${p.pos})` : (p.slotPos || p.pos);
+    const torBadge = p.torCount > 0 ? `<div style="font:700 9.5px Onest,system-ui,sans-serif;background:rgba(13,47,33,0.82);color:#fde68a;padding:1px 5px;border-radius:4px;margin-top:2px" title="Попаданий в сборную тура за сезон">⭐ ${p.torCount}× сб. тура</div>` : '';
     return `
     <div class="pitch-player">
       <div class="pitch-player-avatar">
@@ -7369,6 +7376,7 @@ function renderSoccerPitch11(players, coach, formation) {
       <div class="pitch-player-name">${e(p.n || p.name)}</div>
       <div class="pitch-player-team">${e(p.team)} · ${e(dispPos)}</div>
       ${statText ? `<div class="pitch-player-stat">${e(statText)}</div>` : ''}
+      ${torBadge}
     </div>`;
   };
 
@@ -7419,7 +7427,7 @@ async function pgLeaders(app, reqTab) {
   if (LD.tab === 'ind') {
     const d = await api('/leaders?comp=' + LD.comp);
     if (LD.metric === 'km' || LD.metric === 'maxSpeed') LD.metric = 'g';
-    const PM = [['g', 'Голы'], ['a', 'Передачи'], ['ga', 'Гол+пас'], ['xg', 'xG'], ['sh', 'Удары'], ['tk', 'Отборы'], ['sv', 'Сейвы'], ['cs', 'Сухие матчи'], ['ff', 'Фолы (совершил)'], ['fa', 'Фолы (на нём)'], ['yc', 'Жёлтые'], ['rc', 'Красные']];
+    const PM = [['g', 'Голы'], ['a', 'Передачи'], ['ga', 'Гол+пас'], ['tor', 'Сборная тура'], ['xg', 'xG'], ['sh', 'Удары'], ['tk', 'Отборы'], ['sv', 'Сейвы'], ['cs', 'Сухие матчи'], ['ff', 'Фолы (совершил)'], ['fa', 'Фолы (на нём)'], ['yc', 'Жёлтые'], ['rc', 'Красные']];
     const TC = [['m', 'И'], ['g', 'Г'], ['ga', 'ПР'], ['xg', 'xG'], ['xga', 'xGA'], ['co', 'Угл'], ['penF', 'Пен+'], ['penA', 'Пен−'], ['refF', 'Суд+'], ['refA', 'Суд−'], ['fo', 'Фолы'], ['foA', 'Фолы пр.'], ['yc', 'ЖК'], ['rc', 'КК'], ['tk', 'Отб'], ['sv', 'Сейвы'], ['cs', 'Сухие']];
     const playersList = d?.players || [];
     const teamsList = d?.teams || [];
@@ -7429,6 +7437,7 @@ async function pgLeaders(app, reqTab) {
       } else {
         const o = m.get(x.pid);
         for (const k of ['min', 'g', 'a', 'yc', 'rc', 'tk', 'sv', 'sh', 'xg', 'ff', 'fa', 'cs', 'm']) o[k] += (x[k] || 0);
+        o.tor = Math.max(o.tor || 0, x.tor || 0);
       }
       return m;
     }, new Map()).values()].map(x => ({ ...x, ga: (x.g || 0) + (x.a || 0) }));
@@ -7450,13 +7459,14 @@ async function pgLeaders(app, reqTab) {
     <div class="tabs"><button data-v="p" class="${LD.view === 'p' ? 'on' : ''}">Игроки</button><button data-v="t" class="${LD.view === 't' ? 'on' : ''}">Команды</button></div>
     ${LD.view === 'p' ? `<div class="row" style="margin-bottom:12px;gap:6px;flex-wrap:wrap">${PM.map(([k, t]) => `<button class="btn sm ${k === LD.metric ? '' : 'alt'}" data-m="${k}">${t}</button>`).join('')}</div>
       ${pc.length && sortedPlayers.length ? '<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо</span></div>' : ''}
-      <div class="panel wrap">${pc.length ? (sortedPlayers.length ? `<table class="idx-table"><thead><tr><th>#</th><th class="l">Игрок</th><th class="l">Команда</th><th>Матчи</th><th>${metricLabel}</th></tr></thead><tbody>${sortedPlayers.slice(0, 50).map((x, i) => `<tr><td class="pos">${i + 1}</td><td class="l">${e(x.n)}</td><td class="l muted"><div class="t-cell">${x.teamLogo ? `<img class="t-logo" src="${x.teamLogo}" alt=""/>` : ''}<span>${e(x.team)}</span></div></td><td>${x.m}</td><td><b>${fmtLeaderVal(x)}</b></td></tr>`).join('')}</tbody></table>` : `<div class="empty">${emptyMetricMsg}</div>`) : '<div class="empty">Статистика появится после первых полностью сыгранных матчей (запустите тур в разделе «Расписание»).</div>'}</div>`
+      <div class="panel wrap">${pc.length ? (sortedPlayers.length ? `<table class="idx-table"><thead><tr><th>#</th><th class="l">Игрок</th><th class="l">Команда</th><th>Матчи</th><th>${metricLabel}</th></tr></thead><tbody>${sortedPlayers.slice(0, 50).map((x, i) => `<tr><td class="pos">${i + 1}</td><td class="l">${x.pid && !String(x.pid).startsWith('match_') ? `<span style="cursor:pointer;font-weight:600" data-player-stats="${e(x.pid)}">${e(x.n)}</span>` : e(x.n)}</td><td class="l muted"><div class="t-cell">${x.teamLogo ? `<img class="t-logo" src="${x.teamLogo}" alt=""/>` : ''}<span>${e(x.team)}</span></div></td><td>${x.m}</td><td><b>${fmtLeaderVal(x)}</b></td></tr>`).join('')}</tbody></table>` : `<div class="empty">${emptyMetricMsg}</div>`) : '<div class="empty">Статистика появится после первых полностью сыгранных матчей (запустите тур в разделе «Расписание»).</div>'}</div>`
     : `${teamsList.length ? '<div class="scroll-hint"><span>👉 Прокручивайте таблицу вправо (18 показателей)</span></div>' : ''}
       <div class="panel wrap">${teamsList.length ? `<table><thead><tr><th class="l">Команда</th>${TC.map(([k, t]) => `<th class="s" data-s="${k}">${t}${LD.sort === k ? ' ▾' : ''}</th>`).join('')}</tr></thead><tbody>${[...teamsList].map(x => ({ ...x })).sort((a, b) => (b[LD.sort] || 0) - (a[LD.sort] || 0)).map(x => `<tr><td class="l"><div class="t-cell team-clickable" data-open-team-stats="${x.tid}" title="Посмотреть статистику команды и игроков">${x.teamLogo ? `<img class="t-logo" src="${x.teamLogo}" alt=""/>` : ''}<span>${e(x.team)}</span></div></td>${TC.map(([k]) => `<td>${k === 'xg' || k === 'xga' ? (+x[k]).toFixed(2) : (x[k] || 0)}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="small muted" style="margin-top:8px">Суд+ — ошибки арбитра в пользу команды, Суд− — против. Пен+ / Пен− — пенальти в пользу / против. ПР — пропущенные мячи.</p>` : '<div class="empty">Статистика команд появится после первых сыгранных матчей.</div>'}</div>`}`;
   } else if (LD.tab === 'round') {
     const rData = await api(`/awards/round?comp=${LD.comp}${LD.round ? '&round=' + encodeURIComponent(LD.round) : ''}`);
     const rounds = rData.availableRounds || [];
     const tor = rData.teamOfRound;
+    const torLeaders = Array.isArray(rData.topAppearanceLeaders) ? rData.topAppearanceLeaders : [];
 
     tabContent = `
     <div class="row sp" style="margin-bottom:14px">
@@ -7473,12 +7483,44 @@ async function pgLeaders(app, reqTab) {
           ${tor.bestPlayer.teamLogo ? `<img class="t-logo md" src="${tor.bestPlayer.teamLogo}" alt=""/>` : ''}
           <h2 style="margin:0">${e(tor.bestPlayer.name)}</h2>
           <span class="tag">${e(tor.bestPlayer.pos)} · ${e(tor.bestPlayer.team)}</span>
+          ${tor.bestPlayer.torCount > 0 ? `<span class="tag" style="background:#fef3c7;color:#92400e;border-color:#fde68a;font-weight:700">⭐ Попаданий в сб. тура: ${tor.bestPlayer.torCount}</span>` : ''}
         </div>
         <div class="motm-rating" title="Оценка за тур">${tor.bestPlayer.rating}</div>
       </div>
       <p style="margin:8px 0 0;font-size:13.5px;color:var(--ink)">${e(tor.bestPlayer.reason || 'Ярчайшее индивидуальное выступление тура')}</p>
     </div>` : ''}
-    ${renderSoccerPitch11(tor?.starters || [], tor?.coachOfRound, tor?.formation)}`;
+    ${renderSoccerPitch11(tor?.starters || [], tor?.coachOfRound, tor?.formation)}
+    ${torLeaders.length ? `
+    <div class="panel wrap" style="margin-top:16px">
+      <div class="row sp" style="margin-bottom:10px;gap:8px;flex-wrap:wrap">
+        <h3 style="margin:0">⭐ Рекордсмены по попаданиям в сборную тура</h3>
+        <span class="small muted">${e(currentCompObj?.name || LD.comp)} · всего туров: ${rounds.length}</span>
+      </div>
+      <table class="idx-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th class="l">Игрок</th>
+            <th>Поз.</th>
+            <th class="l">Команда</th>
+            <th>Г + П</th>
+            <th>Попаданий</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${torLeaders.slice(0, 20).map((x, idx) => `
+            <tr>
+              <td class="pos">${idx + 1}</td>
+              <td class="l">${x.pid && !String(x.pid).startsWith('match_') ? `<span style="cursor:pointer;font-weight:700" data-player-stats="${e(x.pid)}">${e(x.n)}</span>` : `<b>${e(x.n)}</b>`}</td>
+              <td><span class="tag sm">${e(x.pos)}</span></td>
+              <td class="l muted"><div class="t-cell">${x.teamLogo ? `<img class="t-logo" src="${x.teamLogo}" alt=""/>` : ''}<span>${e(x.team)}</span></div></td>
+              <td>${x.g || 0} + ${x.a || 0}</td>
+              <td><b>⭐ ${x.tor}</b></td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>` : ''}`;
   } else if (LD.tab === 'month') {
     const mData = await api(`/awards/month?comp=${LD.comp}${LD.month ? '&month=' + encodeURIComponent(LD.month) : ''}`);
     const months = mData.availableMonths || [];

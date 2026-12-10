@@ -7637,9 +7637,9 @@ async function pgLeaders(app, reqTab) {
     <button data-ltab="ind" class="${LD.tab === 'ind' ? 'on' : ''}">📊 Лидеры статистики</button>
     <button data-ltab="round" class="${LD.tab === 'round' ? 'on' : ''}">⭐ Сборная тура</button>
     <button data-ltab="month" class="${LD.tab === 'month' ? 'on' : ''}">🏆 Сборная месяца</button>
-    <button data-ltab="season" class="${LD.tab === 'season' ? 'on' : ''}">🎖️ Итоги сезона</button>
-    <button data-ltab="fairplay" class="${LD.tab === 'fairplay' ? 'on' : ''}">🌿 Фэйр-плей</button>
     <button data-ltab="peoples" class="${LD.tab === 'peoples' ? 'on' : ''}">🔥 Народный рейтинг</button>
+    <button data-ltab="fairplay" class="${LD.tab === 'fairplay' ? 'on' : ''}">🌿 Фэйр-плей</button>
+    <button data-ltab="season" class="${LD.tab === 'season' ? 'on' : ''}">🎖️ Итоги сезона</button>
   </div>
   ${tabContent}`;
 
